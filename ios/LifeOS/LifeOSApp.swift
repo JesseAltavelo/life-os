@@ -16,7 +16,10 @@ struct LifeOSApp: App {
             WebView(url: lifeOSURL)
                 .ignoresSafeArea()
                 .onOpenURL { url in
-                    if url.host == "open", let h = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    if url.host == "quick", let k = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                        .queryItems?.first(where: { $0.name == "k" })?.value {
+                        WebView.quick(k)
+                    } else if url.host == "open", let h = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                         .queryItems?.first(where: { $0.name == "h" })?.value {
                         WebView.open(route: h)
                     } else {

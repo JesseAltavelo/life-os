@@ -53,6 +53,7 @@ struct TodaySummary: Codable {
     var updated: Date
     var events: [CalEvent]? = nil
     var risk: [RiskItem]? = nil
+    var qa: [QuickItem]? = nil
 
     static let sample = TodaySummary(focusMin: 80, focusGoal: 180, steps: 6200, stepsT: 10000,
                                      water: 1500, waterT: 2500, kcal: 1900, kcalT: 3300,
@@ -65,5 +66,39 @@ struct TodaySummary: Codable {
 
     func save() {
         if let data = try? JSONEncoder().encode(self) { Shared.defaults?.set(data, forKey: "today") }
+    }
+}
+
+/// One quick-add button. k = "water" (adds v ml straight from the widget) or a page
+/// the app opens ("food", "steps", "focus"). Sent by the web app, so buttons change without a reinstall.
+struct QuickItem: Codable, Hashable {
+    var n: String
+    var i: String
+    var k: String
+    var v: Int = 0
+    var h: Double = 215
+
+    static let defaults = [QuickItem(n: "Food", i: "fork.knife", k: "food", h: 25),
+                           QuickItem(n: "Water", i: "drop.fill", k: "water", v: 250, h: 205),
+                           QuickItem(n: "Focus", i: "airplane", k: "focus", h: 225),
+                           QuickItem(n: "Steps", i: "figure.walk", k: "steps", h: 150)]
+}
+
+/// Water added from the widget while the app was closed. The app hands it to the web app when it opens.
+enum PendingWater {
+    static func day(_ d: Date = .now) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d)
+    }
+    static func add(_ ml: Int) {
+        let d = Shared.defaults
+        var q = (d?.array(forKey: "pendingWater") as? [[String: Any]]) ?? []
+        q.append(["d": day(), "ml": ml, "id": UUID().uuidString])
+        d?.set(q, forKey: "pendingWater")
+    }
+    static func take() -> [[String: Any]] {
+        let d = Shared.defaults
+        let q = (d?.array(forKey: "pendingWater") as? [[String: Any]]) ?? []
+        d?.removeObject(forKey: "pendingWater")
+        return q
     }
 }

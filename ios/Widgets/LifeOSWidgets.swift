@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -355,12 +356,104 @@ struct CalendarWidget: Widget {
     }
 }
 
+// MARK: - Quick add
+
+struct AddWaterIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add water"
+    static var openAppWhenRun = false
+    @Parameter(title: "Millilitres") var ml: Int
+    init() { ml = 250 }
+    init(ml: Int) { self.ml = ml }
+
+    func perform() async throws -> some IntentResult {
+        PendingWater.add(ml)
+        // Show the new total right away; the app confirms it when it next opens.
+        if var s = TodaySummary.load() {
+            if PendingWater.day(s.updated) != PendingWater.day() { s.water = 0 }
+            s.water += ml; s.updated = .now; s.save()
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "Quick")
+        WidgetCenter.shared.reloadTimelines(ofKind: "Today")
+        return .result()
+    }
+}
+
+private func qURL(_ q: QuickItem) -> URL { URL(string: "lifeos://quick?k=\(q.k)") ?? URL(string: "lifeos://fuel")! }
+private func qColor(_ q: QuickItem) -> Color { Color(hue: q.h / 360, saturation: 0.62, brightness: 0.82) }
+
+struct QuickButton: View {
+    let q: QuickItem
+    var label = false
+    var body: some View {
+        let inner = VStack(spacing: 4) {
+            Image(systemName: q.i).font(.system(size: label ? 18 : 20, weight: .semibold))
+            if label { Text(q.k == "water" && q.v > 0 ? "+\(q.v)" : q.n).font(.system(size: 11, weight: .medium)).lineLimit(1) }
+        }
+        .foregroundStyle(qColor(q))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(qColor(q).opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        if q.k == "water" {
+            Button(intent: AddWaterIntent(ml: q.v > 0 ? q.v : 250)) { inner }.buttonStyle(.plain)
+        } else {
+            Link(destination: qURL(q)) { inner }
+        }
+    }
+}
+
+struct QuickView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: TodayEntry
+    var body: some View {
+        let s = entry.s ?? .sample
+        let items = Array(((s.qa?.isEmpty == false ? s.qa : nil) ?? QuickItem.defaults).prefix(4))
+        if family == .systemSmall {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                GridRow { ForEach(items.prefix(2), id: \.self) { QuickButton(q: $0) } }
+                GridRow { ForEach(items.dropFirst(2), id: \.self) { QuickButton(q: $0) } }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    stat("drop.fill", "\(String(format: "%.2g", Double(s.water) / 1000)) / \(String(format: "%.2g", Double(s.waterT) / 1000)) L", frac(s.water, s.waterT))
+                    stat("figure.walk", "\(k(s.steps))", frac(s.steps, s.stepsT))
+                    stat("flame.fill", "\(s.kcal)", frac(s.kcal, s.kcalT))
+                    stat("airplane", "\(hrs(s.focusMin)) h", frac(s.focusMin, s.focusGoal))
+                }
+                HStack(spacing: 8) { ForEach(items, id: \.self) { QuickButton(q: $0, label: true) } }
+            }
+        }
+    }
+    func stat(_ icon: String, _ v: String, _ p: Double) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(v).font(.system(size: 12, weight: .semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            ProgressView(value: p).tint(p >= 1 ? .green : p < 0.34 ? .red : .orange).scaleEffect(x: 1, y: 0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct QuickWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Quick", provider: TodayProvider()) { entry in
+            QuickView(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Quick add")
+        .description("Add food, water, focus or steps in one tap.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
 @main
 struct LifeOSWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         CalendarWidget()
         FlightWidget()
+        QuickWidget()
         LifeOSLive()
     }
 }

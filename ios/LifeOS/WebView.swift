@@ -18,12 +18,33 @@ struct WebView: UIViewRepresentable {
               let json = String(data: data, encoding: .utf8) else { return }
         current?.evaluateJavaScript("window.lifeosHealth&&window.lifeosHealth(\(json))")
     }
+    /// True once the page has loaded; until then JS calls wait in `pending`.
+    static var loaded = false
+    static var pending: [String] = []
+    static func run(_ js: String) {
+        if loaded, let w = current { w.evaluateJavaScript(js) } else { pending.append(js) }
+    }
+
+    /// Quick-add widget button: open food, steps or focus.
+    static func quick(_ k: String) {
+        let safe = String(k.filter { $0.isLetter })
+        run("window.lifeosQuick&&window.lifeosQuick('\(safe)')")
+    }
+
+    /// Water added from the widget while the app was closed.
+    static func flushWater() {
+        let q = PendingWater.take()
+        guard !q.isEmpty, let data = try? JSONSerialization.data(withJSONObject: q),
+              let json = String(data: data, encoding: .utf8) else { return }
+        run("window.lifeosWater?window.lifeosWater(\(json)):0")
+    }
+
     static func open(route: String) {
         let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_-:%.@")
         let safe = String(route.filter { allowed.contains($0) })
         guard let data = try? JSONSerialization.data(withJSONObject: ["#/" + safe]),
               let arr = String(data: data, encoding: .utf8) else { return }
-        current?.evaluateJavaScript("location.hash=\(arr)[0]")
+        run("location.hash=\(arr)[0]")
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -104,6 +125,10 @@ struct WebView: UIViewRepresentable {
                                  streak: n("sk"), city: (d["city"] as? String) ?? "", updated: .now, events: evs,
                                  risk: ((d["risk"] as? [[String: Any]]) ?? []).map {
                                      RiskItem(n: ($0["n"] as? String) ?? "", v: ($0["v"] as? String) ?? "", p: num($0["p"]))
+                                 },
+                                 qa: ((d["qa"] as? [[String: Any]]) ?? []).compactMap {
+                                     guard let n = $0["n"] as? String, let i = $0["i"] as? String, let k = $0["k"] as? String else { return nil }
+                                     return QuickItem(n: n, i: i, k: k, v: Int(num($0["v"])), h: $0["h"] == nil ? 215 : num($0["h"]))
                                  }).save()
                     WidgetCenter.shared.reloadAllTimelines()
                 }
@@ -131,10 +156,14 @@ struct WebView: UIViewRepresentable {
         // MARK: page loaded: start Apple Health sync
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Health.shared.start { WebView.pushSteps($0) }
+            WebView.loaded = true
+            WebView.flushWater()
+            let js = WebView.pending; WebView.pending = []
+            js.forEach { webView.evaluateJavaScript($0) }
             if !observing {
                 observing = true
                 NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
-                                                       object: nil, queue: .main) { _ in Health.shared.fetch() }
+                                                       object: nil, queue: .main) { _ in Health.shared.fetch(); WebView.flushWater() }
             }
         }
 
