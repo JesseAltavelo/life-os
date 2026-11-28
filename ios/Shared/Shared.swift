@@ -70,7 +70,7 @@ struct TodaySummary: Codable {
 }
 
 /// One quick-add button. k = "water" (adds v ml straight from the widget) or a page
-/// the app opens ("diet", "focus", "train", "reflect", "todo"). Sent by the web app, so buttons change without a reinstall.
+/// the app opens ("diet", "focus", "train", "todo"). Sent by the web app, so buttons change without a reinstall.
 struct QuickItem: Codable, Hashable {
     var n: String
     var i: String
@@ -81,7 +81,6 @@ struct QuickItem: Codable, Hashable {
     static let defaults = [QuickItem(n: "Diet", i: "bolt.heart.fill", k: "diet", h: 25),
                            QuickItem(n: "Focus", i: "airplane", k: "focus", h: 225),
                            QuickItem(n: "Train", i: "dumbbell.fill", k: "train", h: 150),
-                           QuickItem(n: "Reflect", i: "book.closed.fill", k: "reflect", h: 275),
                            QuickItem(n: "To-do", i: "checklist", k: "todo", h: 350)]
 }
 

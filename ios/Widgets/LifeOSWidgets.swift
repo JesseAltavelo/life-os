@@ -444,7 +444,7 @@ struct QuickWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Quick add")
-        .description("Open Diet, Focus, Train, Reflect or To-do in one tap.")
+        .description("Open Diet, Focus, Train or To-do in one tap.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
