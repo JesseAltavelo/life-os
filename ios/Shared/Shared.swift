@@ -70,7 +70,7 @@ struct TodaySummary: Codable {
 }
 
 /// One quick-add button. k = "water" (adds v ml straight from the widget) or a page
-/// the app opens ("food", "steps", "focus"). Sent by the web app, so buttons change without a reinstall.
+/// the app opens ("diet", "focus", "train", "reflect", "todo"). Sent by the web app, so buttons change without a reinstall.
 struct QuickItem: Codable, Hashable {
     var n: String
     var i: String
@@ -78,10 +78,11 @@ struct QuickItem: Codable, Hashable {
     var v: Int = 0
     var h: Double = 215
 
-    static let defaults = [QuickItem(n: "Food", i: "fork.knife", k: "food", h: 25),
-                           QuickItem(n: "Water", i: "drop.fill", k: "water", v: 250, h: 205),
+    static let defaults = [QuickItem(n: "Diet", i: "bolt.heart.fill", k: "diet", h: 25),
                            QuickItem(n: "Focus", i: "airplane", k: "focus", h: 225),
-                           QuickItem(n: "Steps", i: "figure.walk", k: "steps", h: 150)]
+                           QuickItem(n: "Train", i: "dumbbell.fill", k: "train", h: 150),
+                           QuickItem(n: "Reflect", i: "book.closed.fill", k: "reflect", h: 275),
+                           QuickItem(n: "To-do", i: "checklist", k: "todo", h: 350)]
 }
 
 /// Water added from the widget while the app was closed. The app hands it to the web app when it opens.

@@ -386,7 +386,7 @@ struct QuickButton: View {
     var label = false
     var body: some View {
         let inner = VStack(spacing: 4) {
-            Image(systemName: q.i).font(.system(size: label ? 18 : 20, weight: .semibold))
+            Image(systemName: q.i).font(.system(size: label ? 17 : 19, weight: .semibold))
             if label { Text(q.k == "water" && q.v > 0 ? "+\(q.v)" : q.n).font(.system(size: 11, weight: .medium)).lineLimit(1) }
         }
         .foregroundStyle(qColor(q))
@@ -405,11 +405,13 @@ struct QuickView: View {
     let entry: TodayEntry
     var body: some View {
         let s = entry.s ?? .sample
-        let items = Array(((s.qa?.isEmpty == false ? s.qa : nil) ?? QuickItem.defaults).prefix(4))
+        let items = Array(((s.qa?.isEmpty == false ? s.qa : nil) ?? QuickItem.defaults).prefix(6))
         if family == .systemSmall {
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                GridRow { ForEach(items.prefix(2), id: \.self) { QuickButton(q: $0) } }
-                GridRow { ForEach(items.dropFirst(2), id: \.self) { QuickButton(q: $0) } }
+            // 4 or fewer: 2 x 2. More: 3 on top, the rest below.
+            let top = items.count > 4 ? 3 : 2
+            VStack(spacing: 8) {
+                HStack(spacing: 8) { ForEach(items.prefix(top), id: \.self) { QuickButton(q: $0) } }
+                HStack(spacing: 8) { ForEach(items.dropFirst(top), id: \.self) { QuickButton(q: $0) } }
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -442,7 +444,7 @@ struct QuickWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Quick add")
-        .description("Add food, water, focus or steps in one tap.")
+        .description("Open Diet, Focus, Train, Reflect or To-do in one tap.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
