@@ -6,12 +6,6 @@
 	<array>
 		<string>group.com.jroque.lifeos</string>
 	</array>
-	<key>NSHealthShareUsageDescription</key>
-	<string>Life OS reads your step count so your daily steps fill in by themselves.</string>
-	<key>NSSupportsLiveActivities</key>
-	<true/>
-	<key>NSAlarmKitUsageDescription</key>
-	<string>Life OS rings when your rest timer is over, also in silent mode.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -31,5 +25,15 @@
 		<string>spotify</string>
 		<string>shortcuts</string>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Life OS rings when your rest timer is over, also in silent mode.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Life OS uses the camera for body progress photos.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Life OS reads your step count so your daily steps fill in by themselves.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Life OS lets you pick body progress photos from your library.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 </dict>
 </plist>
