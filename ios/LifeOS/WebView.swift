@@ -108,6 +108,13 @@ struct WebView: UIViewRepresentable {
                                     subtitle: "Focus flight", startMs: start, endMs: end,
                                     next: (msg["next"] as? String) ?? "", info: (msg["info"] as? String) ?? "")
                 }
+            case "turb":
+                // Left the app mid-flight: nudge back before the grace period ends.
+                Notifier.shared.schedule(id: "turb", endMs: end > 0 ? end : (msg["at"] as? NSNumber)?.doubleValue ?? 0,
+                                         title: "Return to your seat",
+                                         body: "Turbulence ahead. Come back within 20 seconds to keep your flight.")
+            case "turbx":
+                Notifier.shared.schedule(id: "turb", endMs: 0, title: "", body: "")
             case "summary":
                 if let d = msg["d"] as? [String: Any] {
                     func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? Double((v as? String) ?? "") ?? 0 }
