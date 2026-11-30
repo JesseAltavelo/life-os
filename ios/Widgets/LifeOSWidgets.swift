@@ -160,7 +160,7 @@ struct FlightWidget: Widget {
 // MARK: - Live Activity
 
 private func icon(_ kind: String) -> String {
-    kind == "focus" ? "airplane" : kind == "step" ? "figure.flexibility" : kind == "gym" ? "dumbbell.fill" : "timer"
+    kind == "focus" ? "airplane" : kind == "meal" ? "fork.knife" : kind == "step" ? "figure.flexibility" : kind == "gym" ? "dumbbell.fill" : "timer"
 }
 
 struct LiveView: View {
@@ -235,7 +235,7 @@ struct LifeOSLive: Widget {
             } minimal: {
                 Image(systemName: icon(ctx.attributes.kind)).foregroundStyle(accent)
             }
-            .widgetURL(URL(string: ctx.attributes.kind == "focus" ? "lifeos://focus" : "lifeos://train"))
+            .widgetURL(URL(string: (ctx.attributes.kind == "focus" || ctx.attributes.kind == "meal") ? "lifeos://focus" : "lifeos://train"))
         }
     }
 }

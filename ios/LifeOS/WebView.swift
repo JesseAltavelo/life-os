@@ -113,6 +113,22 @@ struct WebView: UIViewRepresentable {
                 Notifier.shared.schedule(id: "turb", endMs: end > 0 ? end : (msg["at"] as? NSNumber)?.doubleValue ?? 0,
                                          title: "Return to your seat",
                                          body: "Turbulence ahead. Come back within 20 seconds to keep your flight.")
+            case "meal":
+                // Meal break: its own Live Activity, a seatbelt warning 30 s before the end, and a "break over" ping.
+                let start = (msg["start"] as? NSNumber)?.doubleValue ?? Date().timeIntervalSince1970 * 1000
+                Notifier.shared.schedule(id: "seatbelt", endMs: end - 30_000, title: "Seatbelt sign on",
+                                         body: "30 seconds left of your break. Head back to your seat.")
+                Notifier.shared.schedule(id: "mealend", endMs: end, title: "Break over",
+                                         body: "The flight continues. Back to work.")
+                Task { @MainActor in
+                    Live.shared.set(slot: "meal", kind: "meal", title: "Meal break",
+                                    subtitle: (msg["sub"] as? String) ?? "", startMs: start, endMs: end,
+                                    next: (msg["next"] as? String) ?? "", info: "Flight clock paused")
+                }
+            case "mealx":
+                Notifier.shared.schedule(id: "seatbelt", endMs: 0, title: "", body: "")
+                Notifier.shared.schedule(id: "mealend", endMs: 0, title: "", body: "")
+                Task { @MainActor in Live.shared.set(slot: "meal", kind: "meal", title: "", subtitle: "", startMs: 0, endMs: 0) }
             case "turbx":
                 Notifier.shared.schedule(id: "turb", endMs: 0, title: "", body: "")
             case "summary":

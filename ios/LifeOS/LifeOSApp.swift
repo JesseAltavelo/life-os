@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import UserNotifications
 
 /// Native shell around the Life OS web app.
@@ -34,6 +35,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Flight sounds (cabin hum, chimes, seatbelt) also play when the phone is on silent.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         Notifier.shared.requestPermission()
         Task { @MainActor in Live.shared.endAll() }
         return true
