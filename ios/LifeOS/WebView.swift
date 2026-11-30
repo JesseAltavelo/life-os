@@ -111,8 +111,8 @@ struct WebView: UIViewRepresentable {
             case "turb":
                 // Left the app mid-flight: nudge back before the grace period ends.
                 Notifier.shared.schedule(id: "turb", endMs: end > 0 ? end : (msg["at"] as? NSNumber)?.doubleValue ?? 0,
-                                         title: "Return to your seat",
-                                         body: "Turbulence ahead. Come back within 20 seconds to keep your flight.")
+                                         title: "Flight diverted",
+                                         body: "You left Life OS during a flight. Only allowed apps, calls and locking the screen are free.")
             case "meal":
                 // Meal break: its own Live Activity, a seatbelt warning 30 s before the end, and a "break over" ping.
                 let start = (msg["start"] as? NSNumber)?.doubleValue ?? Date().timeIntervalSince1970 * 1000

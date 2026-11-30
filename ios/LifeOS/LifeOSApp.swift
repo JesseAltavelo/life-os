@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        AwayWatch.shared.start()
         // Flight sounds (cabin hum, chimes, seatbelt) also play when the phone is on silent.
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         Notifier.shared.requestPermission()
