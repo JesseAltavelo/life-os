@@ -85,6 +85,22 @@ struct QuickItem: Codable, Hashable {
 }
 
 /// Water added from the widget while the app was closed. The app hands it to the web app when it opens.
+/// Step counts handed over by the "Set steps" Shortcuts action, waiting for the web app. Keeps the highest count per day.
+enum PendingSteps {
+    static func set(_ day: String, _ n: Int) {
+        let d = Shared.defaults
+        var q = (d?.dictionary(forKey: "pendingSteps") as? [String: Int]) ?? [:]
+        q[day] = max(q[day] ?? 0, n)
+        d?.set(q, forKey: "pendingSteps")
+    }
+    static func take() -> [String: Int] {
+        let d = Shared.defaults
+        let q = (d?.dictionary(forKey: "pendingSteps") as? [String: Int]) ?? [:]
+        d?.removeObject(forKey: "pendingSteps")
+        return q
+    }
+}
+
 enum PendingWater {
     static func day(_ d: Date = .now) -> String {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d)

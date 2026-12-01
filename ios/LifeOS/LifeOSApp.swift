@@ -1,6 +1,23 @@
 import SwiftUI
 import AVFoundation
 import UserNotifications
+import AppIntents
+
+/// Shortcuts action: "Set steps". A personal automation can read steps from Apple Health
+/// (Shortcuts has its own Health access) and hand them to Life OS without opening it.
+struct SetStepsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Set steps"
+    static var description = IntentDescription("Gives Life OS a step count for a day, for example today's steps from Apple Health.")
+    static var openAppWhenRun = false
+    @Parameter(title: "Steps") var steps: Int
+    @Parameter(title: "Date") var date: Date?
+
+    func perform() async throws -> some IntentResult {
+        PendingSteps.set(PendingWater.day(date ?? .now), max(0, steps))
+        await MainActor.run { WebView.flushSteps() }
+        return .result()
+    }
+}
 
 /// Native shell around the Life OS web app.
 /// The web app runs unchanged inside a WKWebView; it sends small messages

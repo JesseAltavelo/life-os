@@ -32,6 +32,14 @@ struct WebView: UIViewRepresentable {
     }
 
     /// Water added from the widget while the app was closed.
+    /// Steps from the Shortcuts action (works even when the app has no Health access).
+    static func flushSteps() {
+        let q = PendingSteps.take()
+        guard !q.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["steps": q]),
+              let json = String(data: data, encoding: .utf8) else { return }
+        run("window.lifeosHealth&&window.lifeosHealth(\(json))")
+    }
+
     static func flushWater() {
         let q = PendingWater.take()
         guard !q.isEmpty, let data = try? JSONSerialization.data(withJSONObject: q),
@@ -181,12 +189,13 @@ struct WebView: UIViewRepresentable {
             Health.shared.start { WebView.pushSteps($0) }
             WebView.loaded = true
             WebView.flushWater()
+            WebView.flushSteps()
             let js = WebView.pending; WebView.pending = []
             js.forEach { webView.evaluateJavaScript($0) }
             if !observing {
                 observing = true
                 NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
-                                                       object: nil, queue: .main) { _ in Health.shared.fetch(); WebView.flushWater() }
+                                                       object: nil, queue: .main) { _ in Health.shared.fetch(); WebView.flushWater(); WebView.flushSteps() }
             }
         }
 
