@@ -7,7 +7,7 @@ Style for games 2 and 3: full 16-bit pixel art (draw on a small canvas, scale up
 Gym room: isometric 3D view drawn in 2D pixels (pixel-stair edges, floor plus two back walls, no roof). Trek scenes: 2D side view.
 
 ## Game 2: Gym
-- Lifter: Jesse's picture reduced to a 225 x 250 pixel grid, black outline, flat colour per muscle, no grey.
+- Lifter: Jesse's original drawing at full size, pure black long lines (hatching dropped), flat colour per muscle with a darker 2 px border. Mask pieces checked per muscle on 1 Dec.
 - Muscles (14): chest, shoulders, rear shoulders, biceps, triceps, forearms, abs, quads, traps, lats, lower back, glutes, hamstrings, calves. No upper back: that area counts as traps.
 - Muscle colour = rank: Untrained, Beginner, Novice, Intermediate, Advanced, Elite.
   Ranks from Strength Level standards (Beginner stronger than 5% of lifters, Novice 20%, Intermediate 50%, Advanced 80%, Elite 95%).

@@ -123,27 +123,24 @@ function gyColIcon(i,own){const x=GY_COL[i],cv=document.createElement('canvas');
 
 /* ---------- Gym: the lifter (your outlined picture, coloured per muscle) ---------- */
 let GY_IMG=null;
-// The lifter as 16-bit pixel art: your picture is reduced to a 225 x 250 grid (4 x 4 source pixels per cell).
-// Each cell is outside (transparent), black line, or flat fill. Grey hatching is dropped, and specks outside the two figures are removed.
-const GY_BW=225,GY_BH=250,GY_K=4;
-function gyImgs(){if(GY_IMG)return GY_IMG;GY_IMG=new Promise(ok=>{const a=new Image(),m=new Image();let n=0;const done=()=>{if(++n<2)return;const W=900,H=998,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.drawImage(m,0,0);const md=c.getImageData(0,0,W,H).data;c.clearRect(0,0,W,H);c.drawImage(a,0,0);const ad=c.getImageData(0,0,W,H).data;
-  const w=GY_BW,h=GY_BH,id=new Uint8Array(w*h),kind=new Uint8Array(w*h),shd=new Uint8Array(w*h);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let body=0,dark=0,lum=0;const cnt={};for(let j=0;j<GY_K;j++)for(let i=0;i<GY_K;i++){const X=x*GY_K+i,Y=y*GY_K+j;if(X>=W||Y>=H)continue;const q=(Y*W+X)*4;if(md[q+3]){body++;const v=md[q]>>4;cnt[v]=(cnt[v]||0)+1}const l=ad[q]*.3+ad[q+1]*.59+ad[q+2]*.11;lum+=l;if(l<80)dark++}
-   const k=y*w+x;if(body<6){kind[k]=0;continue}let best=0,bn=-1;for(const v in cnt)if(cnt[v]>bn){bn=cnt[v];best=+v}id[k]=best;kind[k]=dark>=11?2:1;shd[k]=lum/16<170?1:0}
-  for(let pass=0;pass<3;pass++){const nid=id.slice();for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const k=y*w+x;if(!kind[k])continue;const cn={};let tot=0;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const q=k+j*w+i;if(kind[q]===1){cn[id[q]]=(cn[id[q]]||0)+1;tot++}}let bv=id[k],bc=0;for(const v in cn)if(cn[v]>bc){bc=cn[v];bv=+v}if(tot&&bc>=tot*.55)nid[k]=bv}id.set(nid)}
-  // keep only the two biggest connected figures
-  const comp=new Int32Array(w*h).fill(-1),sizes=[];for(let k0=0;k0<w*h;k0++){if(!kind[k0]||comp[k0]>=0)continue;const ci=sizes.length,st=[k0];comp[k0]=ci;let sz=0;while(st.length){const k=st.pop();sz++;const x=k%w;for(const nb of[x>0?k-1:-1,x<w-1?k+1:-1,k-w,k+w])if(nb>=0&&nb<w*h&&kind[nb]&&comp[nb]<0){comp[nb]=ci;st.push(nb)}}sizes.push(sz)}
-  const keep=sizes.map((s2,i)=>[s2,i]).sort((p,q)=>q[0]-p[0]).slice(0,2).map(x=>x[1]);for(let k=0;k<w*h;k++)if(kind[k]&&!keep.includes(comp[k]))kind[k]=0;
-  // Black only on the silhouette, between muscles, on long anatomy lines and on the head. Short hatch strokes go.
-  const lc=new Int32Array(w*h).fill(-1),lsz=[];for(let k0=0;k0<w*h;k0++){if(kind[k0]!==2||lc[k0]>=0)continue;const ci=lsz.length,st=[k0];lc[k0]=ci;let sz=0;while(st.length){const k=st.pop();sz++;const x=k%w;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const nb=k+j*w+i;if(nb>=0&&nb<w*h&&Math.abs((nb%w)-x)<=1&&kind[nb]===2&&lc[nb]<0){lc[nb]=ci;st.push(nb)}}}lsz.push(sz)}
-  const k2=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x;if(!kind[k])continue;let v=1;if(kind[k]===2&&(lsz[lc[k]]>=18||y<46||id[k]===0&&y>100&&lsz[lc[k]]>=8))v=2;
-   if(x===0||y===0||x===w-1||y===h-1||!kind[k-1]||!kind[k+1]||!kind[k-w]||!kind[k+w])v=2;else if((id[k+1]!==id[k]&&id[k+1]>id[k]&&kind[k+1])||(id[k+w]!==id[k]&&id[k+w]>id[k]&&kind[k+w]))v=2;k2[k]=v}
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x;shd[k]=0;if(k2[k]!==1)continue;if(y>0&&k2[k-w]===2||x>0&&k2[k-1]===2)shd[k]=1;else if(y<h-1&&k2[k+w]===2||x<w-1&&k2[k+1]===2)shd[k]=2}
-  GY_HITD={W:w,H:h,id,kind:k2,shd};ok(GY_HITD)};
- a.onload=done;m.onload=done;a.onerror=m.onerror=()=>ok(null);a.src='img/lifter.png';m.src='img/lifter-mask.png'});return GY_IMG}
-function gyBodyPaint(cv,colOf,sel){gyImgs().then(D0=>{if(!D0||!cv.isConnected)return;const{W,H,id,kind,shd}=D0;cv.width=W;cv.height=H;const c=cv.getContext('2d'),img=c.createImageData(W,H),p=img.data,skin=[232,183,150];
- for(let i=0;i<W*H;i++){const kd=kind[i];if(!kd)continue;let col;if(kd===2)col=[24,20,37];else{const v=id[i];col=v?colOf[v-1]:skin;if(sel&&!(v&&GY_MUS[v-1]===sel))col=v?[192,203,220]:skin;if(shd[i]===1)col=col.map(q=>Math.min(255,q+(255-q)*.3));else if(shd[i]===2)col=col.map(q=>q*.72)}p[i*4]=col[0];p[i*4+1]=col[1];p[i*4+2]=col[2];p[i*4+3]=255}
- c.putImageData(img,0,0);pxQuant(c,W,H)})}
+// The lifter is your original drawing at full size. Lines become pure black (no grey); short hatch strokes are dropped.
+// Each muscle is filled with one flat colour and gets a 2-pixel border in a darker tone, so every group is clear even before you train it.
+const GY_BW=900,GY_BH=998;
+function gyImgs(){if(GY_IMG)return GY_IMG;GY_IMG=new Promise(ok=>{const a=new Image(),m=new Image();let n=0;const done=()=>{if(++n<2)return;const W=GY_BW,H=GY_BH,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.drawImage(m,0,0);const md=c.getImageData(0,0,W,H).data;c.clearRect(0,0,W,H);c.drawImage(a,0,0);const ad=c.getImageData(0,0,W,H).data;
+  const id=new Uint8Array(W*H),body=new Uint8Array(W*H),dark=new Uint8Array(W*H);for(let i=0;i<W*H;i++){body[i]=md[i*4+3]?1:0;id[i]=body[i]?md[i*4]>>4:0;const l=ad[i*4]*.3+ad[i*4+1]*.59+ad[i*4+2]*.11;dark[i]=body[i]&&l<105?1:0}
+  // keep the two figures only
+  const comp=new Int32Array(W*H).fill(-1),sz=[];for(let k0=0;k0<W*H;k0++){if(!body[k0]||comp[k0]>=0)continue;const ci=sz.length,st=[k0];comp[k0]=ci;let z=0;while(st.length){const k=st.pop();z++;const x=k%W;for(const nb of[x>0?k-1:-1,x<W-1?k+1:-1,k-W,k+W])if(nb>=0&&nb<W*H&&body[nb]&&comp[nb]<0){comp[nb]=ci;st.push(nb)}}sz.push(z)}
+  const keep=sz.map((v,i)=>[v,i]).sort((p,q)=>q[0]-p[0]).slice(0,2).map(x=>x[1]);for(let k=0;k<W*H;k++)if(body[k]&&!keep.includes(comp[k])){body[k]=0;id[k]=0;dark[k]=0}
+  // drop short dark strokes (hatching); keep long lines
+  const lc=new Int32Array(W*H).fill(-1),ls=[];for(let k0=0;k0<W*H;k0++){if(!dark[k0]||lc[k0]>=0)continue;const ci=ls.length,st=[k0];lc[k0]=ci;let z=0;while(st.length){const k=st.pop();z++;const x=k%W;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const nb=k+j*W+i;if(nb>=0&&nb<W*H&&Math.abs((nb%W)-x)<=1&&dark[nb]&&lc[nb]<0){lc[nb]=ci;st.push(nb)}}}ls.push(z)}
+  const kind=new Uint8Array(W*H);for(let k=0;k<W*H;k++){if(!body[k])continue;kind[k]=dark[k]&&ls[lc[k]]>=60?2:1;const x=k%W;if(x>0&&!body[k-1]||x<W-1&&!body[k+1]||!body[k-W]||!body[k+W])kind[k]=2}
+  const edge=new Uint8Array(W*H);for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const k=y*W+x;if(kind[k]!==1||!id[k])continue;for(let j=-2;j<=2&&!edge[k];j++)for(let i=-2;i<=2;i++){const q=k+j*W+i;if(body[q]&&id[q]!==id[k]){edge[k]=1;break}}}
+  GY_HITD={W,H,id,kind,edge};ok(GY_HITD)};
+ a.onload=done;m.onload=done;a.onerror=m.onerror=()=>ok(null);a.src='img/lifter.png';m.src='img/lifter-mask.png?v=2'});return GY_IMG}
+function gyBodyPaint(cv,colOf,sel){gyImgs().then(D0=>{if(!D0||!cv.isConnected)return;const{W,H,id,kind,edge}=D0;cv.width=W;cv.height=H;const c=cv.getContext('2d'),img=c.createImageData(W,H),p=img.data,skin=[232,183,150];
+ for(let i=0;i<W*H;i++){const kd=kind[i];if(!kd)continue;let col;if(kd===2)col=[24,20,37];else{const v=id[i];col=v?colOf[v-1]:skin;if(sel&&!(v&&GY_MUS[v-1]===sel))col=v?[214,220,230]:[240,214,194];if(v&&edge[i])col=col.map(q=>q*.68)}p[i*4]=col[0];p[i*4+1]=col[1];p[i*4+2]=col[2];p[i*4+3]=255}
+ c.putImageData(img,0,0)})}
+function gyBodyHit(cv,e){if(!GY_HITD)return'';const{W,H,id,kind}=GY_HITD,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<20;r+=2)for(let dy=-r;dy<=r;dy+=2)for(let dx=-r;dx<=r;dx+=2){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const k=y*W+x;if(kind[k]&&id[k])return GY_MUS[id[k]-1]}return''}
 function gyBodyDraw(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const x=st.mus[m];return x.l?gyShade(x.r,x.f):[192,203,220]}),sel)}
 function gyBodyHit(cv,e){if(!GY_HITD)return'';const{W,H,id,kind}=GY_HITD,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<4;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const k=y*W+x;if(kind[k]&&id[k])return GY_MUS[id[k]-1]}return''}
 let GY_HITD=null;
@@ -364,7 +361,7 @@ function vGym(){const st=gyStats(),g=gyG(),sel=S.gsel||'',L=GY_LOC[g.loc||0],vw=
  +`<div class=card style="padding:10px"><div style="display:flex;justify-content:space-between;font:500 13px var(--mono);color:var(--t2);margin-bottom:6px"><span>${L.n} · ${(g.loc||0)+1} of ${GY_LOC.length}</span><span style="display:flex;align-items:center;gap:4px">${ic('coin',14)} ${r0(st.coins)}</span></div><canvas id=gyr width=${GY_W} height=${GY_H} style="width:100%;image-rendering:pixelated;border-radius:8px;display:block"></canvas></div>`
  +gyShop(st,g)
  +secH('user','Your body',`<small style="margin:0">body level ${st.body}</small>`)
- +`<div class=card style="padding:10px">${seg([['s','Strength'],['w','This week']],vw,'gyvw')}<canvas id=gyb width=225 height=250 style="width:100%;display:block;cursor:pointer;margin-top:6px;image-rendering:pixelated"></canvas>
+ +`<div class=card style="padding:10px">${seg([['s','Strength'],['w','This week']],vw,'gyvw')}<canvas id=gyb width=900 height=998 style="width:100%;display:block;cursor:pointer;margin-top:6px"></canvas>
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${vw==='w'?['0 sets','1-4','5-9','10+'].map((t,i)=>`<small style="margin:0;display:flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:2px;background:${['#c0cbdc','#63c74d','#3e8948','#265c42'][i]}"></i>${t}</small>`).join(''):GY_RANK.map((r,i)=>`<small style="margin:0;display:flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:2px;background:${GY_RC[i][i?1:0]}"></i>${r}</small>`).join('')}</div>
   <div style="background:var(--c2);border-radius:10px;padding:10px 12px;margin-top:10px">${sel?gyMusDetail(st,sel):`<small style="margin:0">Tap a muscle to see its level, best lift and what you need for the next level. One more rep at the same weight is usually 2 to 3 levels.</small>`}</div>
   <div style="margin-top:8px">${musRows}</div></div>`
