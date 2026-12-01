@@ -150,12 +150,13 @@ const GY_COL=[['Lifting chalk',0,'cl'],['Gym towel',0,'tw'],['Shaker bottle',0,'
 const GY_RAR=[['Common','#8a94a3'],['Rare','#3b82f6'],['Epic','#a855f7'],['Legendary','#e0a106']];
 function gyDrop(l,i){const r=pxHash(l.date+'|'+l.tpl+'|'+i)/4294967296,rar=r<.02?3:r<.12?2:r<.40?1:0,pool=GY_COL.map((x,j)=>[x,j]).filter(([x])=>x[1]===rar),q=pxHash('d'+i+l.date)%pool.length;return pool[q][1]}
 // Small pixel icons for collectibles: one shape per kind, coloured by rarity.
-function gyColIcon(i,own){const x=GY_COL[i],cv=document.createElement('canvas');cv.width=16;cv.height=16;const c=cv.getContext('2d'),a=own?GY_RAR[x[1]][1]:'#c9ced6',b=own?'#1f2937':'#aab1bb',g=own?'#fbbf24':'#d5dae0';
- const S2={cl:['......','.bbbb.','.aaaa.','.aaaa.','.aaaa.','......'],tw:['aaaaaa','a....a','aaaaaa','a....a','aaaaaa','......'],sh:['..bb..','.aaaa.','.aaaa.','.aaaa.','.aaaa.','..bb..'],ww:['aa..aa','aa..aa','bb..bb','aa..aa','aa..aa','......'],rb:['.aaaa.','a....a','a....a','a....a','.aaaa.','......'],jr:['b....b','a....a','.a..a.','..aa..','......','......'],fr:['......','aaaaaa','abbbba','aaaaaa','......','......'],sb:['......','.aaaa.','a....a','.aaaa.','......','......'],wj:['..bb..','.aaaa.','aaaaaa','aaaaaa','aaaaaa','......'],gb:['..bb..','.b..b.','aaaaaa','aaaaaa','aaaaaa','......'],lg:['a.a.a.','aaaaa.','aaaaaa','aaaaa.','.aaa..','......'],ks:['.aa...','.aa...','.bb...','.aa...','.aa...','......'],
+const GY_ICO={cl:['......','.bbbb.','.aaaa.','.aaaa.','.aaaa.','......'],tw:['aaaaaa','a....a','aaaaaa','a....a','aaaaaa','......'],sh:['..bb..','.aaaa.','.aaaa.','.aaaa.','.aaaa.','..bb..'],ww:['aa..aa','aa..aa','bb..bb','aa..aa','aa..aa','......'],rb:['.aaaa.','a....a','a....a','a....a','.aaaa.','......'],jr:['b....b','a....a','.a..a.','..aa..','......','......'],fr:['......','aaaaaa','abbbba','aaaaaa','......','......'],sb:['......','.aaaa.','a....a','.aaaa.','......','......'],wj:['..bb..','.aaaa.','aaaaaa','aaaaaa','aaaaaa','......'],gb:['..bb..','.b..b.','aaaaaa','aaaaaa','aaaaaa','......'],lg:['a.a.a.','aaaaa.','aaaaaa','aaaaa.','.aaa..','......'],ks:['.aa...','.aa...','.bb...','.aa...','.aa...','......'],
   lb:['......','aaaaaa','aabbaa','aaaaaa','......','......'],ls:['a....a','a....a','aa..aa','.a..a.','.a..a.','......'],wv:['a.aa.a','aaaaaa','abaaba','aaaaaa','aaaaaa','......'],vd:['......','b....b','baaaab','b....b','......','......'],st:['..b...','.aaa..','a...a.','a.b.a.','.aaa..','......'],rp:['aaaaaa','abbbba','ab..ba','abbbba','aaaaaa','......'],pt:['.bbbb.','aaaaaa','aggaaa','aaaaaa','aaaaaa','......'],
   cc:['.aaaa.','a.bb.a','a.bb.a','.aaaa.','......','......'],bg:['.aaa..','aaaaa.','aaaaaa','aaaaaa','.bbbb.','......'],bb:['aaaaaa','abaaba','aaaaaa','abaaba','aaaaaa','......'],pc:['.aaaa.','aa.baa','a..b.a','aa..aa','.aaaa.','......'],cb:['......','aaaaaa','aagg aa'.replace(' ',''),'aaaaaa','......','......'],
   gk:['.gggg.','.g..g.','gggggg','gggggg','.gggg.','......'],gd:['......','g....g','gggggg','g....g','......','......'],dp:['.aaaa.','aa..aa','a.gg.a','aa..aa','.aaaa.','......'],om:['.a..a.','..aa..','.gggg.','gggggg','.gggg.','......']};
- const rows=S2[x[2]]||S2.cl;rows.forEach((r,j)=>[...r].forEach((ch,k)=>{const col=ch==='a'?a:ch==='b'?b:ch==='g'?g:null;if(col){c.fillStyle=col;c.fillRect(2+k*2,2+j*2,2,2)}}));return cv.toDataURL()}
+function gyColIcon(i,own){const x=GY_COL[i],cv=document.createElement('canvas');cv.width=16;cv.height=16;const c=cv.getContext('2d'),a=own?GY_RAR[x[1]][1]:'#c9ced6',b=own?'#1f2937':'#aab1bb',g=own?'#fbbf24':'#d5dae0';
+
+ const rows=GY_ICO[x[2]]||GY_ICO.cl;rows.forEach((r,j)=>[...r].forEach((ch,k)=>{const col=ch==='a'?a:ch==='b'?b:ch==='g'?g:null;if(col){c.fillStyle=col;c.fillRect(2+k*2,2+j*2,2,2)}}));return cv.toDataURL()}
 
 /* ---------- Gym: the lifter (your outlined picture, coloured per muscle) ---------- */
 let GY_IMG=null;
@@ -375,6 +376,11 @@ function gyDeco(c,li){const at=(x,y)=>gyP(x,y),B=(x,y,w,d,h,t)=>gyBox(c,x,y,0,w,
  else if(li===11){rock(11,3,PC.choc);rock(4,11,PC.rust);B(10.8,7,1,.7,.35,PC.mist);const p=at(11.3,7.3);pxDisc(c,p[0]-4,p[1]+1,1,PC.ink);pxDisc(c,p[0]+4,p[1]+1,1,PC.ink);pxF(c,p[0],p[1]-8,1,4,PC.steel);pxF(c,p[0]-2,p[1]-9,5,1,PC.mist)}
  else if(li===12){[[11,3,PC.pink],[4,11,PC.cyan],[11,8,PC.hot]].forEach(([x,y,col])=>{const p=at(x,y);pxPoly(c,[[p[0]-3,p[1]],[p[0],p[1]-12],[p[0]+3,p[1]]],col);pxPoly(c,[[p[0],p[1]],[p[0],p[1]-12],[p[0]+3,p[1]]],tkSh(col,-.35));pxF(c,p[0]-1,p[1]-9,1,3,PC.white)})}}
 
+// Found items stand on wall shelves: rarest first, up to 12 (two shelves on the left wall, one on the right).
+function gyShelves(c){let st;try{st=gyStats()}catch(e){return}const own=Object.keys(st.col).map(Number).sort((p,q)=>GY_COL[q][1]-GY_COL[p][1]||p-q).slice(0,12);if(!own.length)return;
+ const wood=[PC.sand,PC.tan,PC.brown],slots=[];gyBox(c,0,6.2,4.36,.45,3.5,.16,...wood);gyBox(c,0,6.2,5.26,.45,3.5,.16,...wood);for(let i=0;i<4;i++){slots.push([.2,6.6+i*.85,4.52,'L']);slots.push([.2,6.6+i*.85,5.42,'L'])}
+ if(own.length>8){gyBox(c,.5,0,4.56,3.5,.45,.16,...wood);for(let i=0;i<4;i++)slots.push([.9+i*.85,.2,4.72,'R'])}
+ own.forEach((ci,k)=>{const sl=slots[k];if(!sl)return;const p=gyP(sl[0],sl[1],sl[2]),x=GY_COL[ci],a=GY_RAR[x[1]][1],rows=GY_ICO[x[2]]||GY_ICO.cl;rows.forEach((r,j)=>[...r].forEach((ch,i)=>{const col=ch==='a'?a:ch==='b'?PC.ink:ch==='g'?PC.gold:null;if(col)pxF(c,p[0]-3+i,p[1]-6+j,1,1,col)}))})}
 // Each machine gets a 1-pixel dark outline, like a hand-made sprite.
 let GY_OC=null;
 function gyOutline(o){const im=o.getImageData(0,0,GY_W,GY_H),d=im.data,W=GY_W,H=GY_H,out=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=(y*W+x)*4;if(d[i+3]>40)continue;if(d[i+3-4]>40||d[i+3+4]>40||d[i+3-W*4]>40||d[i+3+W*4]>40)out.push(i)}out.forEach(i=>{d[i]=24;d[i+1]=20;d[i+2]=37;d[i+3]=255});o.putImageData(im,0,0)}
@@ -385,6 +391,7 @@ function gyRoom(cv,g){const c=cv.getContext('2d');c.clearRect(0,0,GY_W,GY_H);con
  gyFloorDraw(c,g.f||0);gyWallDraw(c,g.w||0);
  gyQL(c,2.6,6,2.4,5,'#6e5a46');gyQL(c,2.8,5.8,2.6,4.8,'#9fd3f2');gyQL(c,2.8,5.8,3.8,4.8,'#b9e0f6');gyQL(c,4.25,4.35,2.6,4.8,'#6e5a46');
  gyQR(c,4.2,7.8,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(4.6,0,4.85);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*2,s0[1]+k+j,2,1,'#ffd166')}}));ci+=4});
+ gyShelves(c);
  const own=GY_MACH.slice(0,g.m||0),items=own.filter(m=>m.wall).map(m=>({z:-1,m})).concat(own.filter(m=>!m.wall).map(m=>({z:m.k[0]+m.k[2]/2+m.k[1]+m.k[3]/2,m})));
  items.push({z:5.9+7.0,lift:1});const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');
  items.sort((a,b)=>a.z-b.z).forEach(it=>{o.clearRect(0,0,GY_W,GY_H);if(it.lift){const p=gyP(5.9,7);pxSprite(o,p[0]-6,p[1]-18,GY_LIFT,{h:PC.choc,s:PC.skin,S:PC.skin2,e:PC.ink,b:PC.deep,k:PC.ink,d:PC.slate})}else it.m.d(o);if(!it.m||!it.m.wall)gyOutline(o);if(it.lift){const p=gyP(5.9,7);pxF(c,p[0]-5,p[1],11,1,'rgba(24,20,37,.35)')}c.drawImage(oc,0,0)});
