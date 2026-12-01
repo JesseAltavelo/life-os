@@ -150,6 +150,8 @@ function ulSplit(){ulTpl();if(S.ul1)return;const now=Date.now(),days={};((S.gcal
  const b=S.bind||{};Object.keys(b).forEach(k=>{if(/^gym:(push|pull|legs)$/i.test(b[k]||''))delete b[k]});
  S.ul1={at:D(),days};GY_TM=null;GY_ST=null;save()}
 setTimeout(()=>{try{ulSplit()}catch(e){}},0);
+// Coin reset to 0 asked by Jesse on 1 Dec 2026. Progress stays; the current balance is booked as spent once.
+setTimeout(()=>{try{const g=gyG();if(!g.c0){GY_ST=null;const st=gyStats();g.sp=(g.sp||0)+st.coins;g.c0=1;GY_ST=null;save()}}catch(e){}},50);
 
 /* ---------- Gym: collectibles ---------- */
 const GY_COL=[['Lifting chalk',0,'cl'],['Gym towel',0,'tw'],['Shaker bottle',0,'sh'],['Wrist wraps',0,'ww'],['Resistance band',0,'rb'],['Jump rope',0,'jr'],['Foam roller',0,'fr'],['Sweatband',0,'sb'],['Water jug',0,'wj'],['Gym bag',0,'gb'],['Lifting gloves',0,'lg'],['Knee sleeves',0,'ks'],
