@@ -1,0 +1,449 @@
+/* Life OS games 2 and 3: the Gym and the Trek.
+   Loaded before app.js. Top-level code here only defines things; it uses app.js globals (S, save, go, tpls, ...) at call time. */
+
+/* ---------- pixel helpers ---------- */
+const pxF=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+function pxPoly(c,pts,col){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);c.fillStyle=col;const n=pts.length;
+ for(let y=Math.floor(Math.min(...ys));y<=Math.ceil(Math.max(...ys));y++)for(let x=Math.floor(Math.min(...xs));x<=Math.ceil(Math.max(...xs));x++){const px=x+.5,py=y+.5;let s=0,ok=true;
+  for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n],cr=(b[0]-a[0])*(py-a[1])-(b[1]-a[1])*(px-a[0]);if(cr!==0){if(!s)s=Math.sign(cr);else if(Math.sign(cr)!==s){ok=false;break}}}
+  if(ok)c.fillRect(x,y,1,1)}}
+function pxRidge(c,W,H,pk,col,snow,top){for(let x=0;x<W;x++){let y=H;pk.forEach(([a,b,s])=>{y=Math.min(y,Math.round(b+Math.abs(x-a)*s))});pxF(c,x,y,1,H-y,col);if(top)pxF(c,x,y,1,1,top);if(snow!=null&&y<snow)pxF(c,x,y,1,Math.min(4,snow-y),'#f4f8fb')}}
+function pxWave(c,W,H,base,amp,per,ph,col,top){for(let x=0;x<W;x++){const y=Math.round(base+Math.sin((x+ph)/per)*amp+Math.sin((x+ph)/(per*.37))*amp*.4);pxF(c,x,y,1,H-y,col);if(top)pxF(c,x,y,1,1,top)}}
+function pxDisc(c,cx,cy,r,col){for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(x*x+y*y<=r*r+r*.6)pxF(c,cx+x,cy+y,1,1,col)}
+function pxSky(c,W,bands,bh){bands.forEach((col,i)=>{pxF(c,0,i*bh,W,bh,col);if(i<bands.length-1)for(let x=i%2;x<W;x+=2)pxF(c,x,i*bh+bh-1,1,1,bands[i+1])})}
+function pxSprite(c,x,y,rows,pal){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const k=pal[r[i]];if(k)pxF(c,x+i,y+j,1,1,k)}})}
+function pxRand(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return((s>>>0)%1e6)/1e6}}
+function pxHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+const PX_FONT={A:['010','101','111','101','101'],B:['110','101','110','101','110'],C:['011','100','100','100','011'],D:['110','101','101','101','110'],E:['111','100','110','100','111'],F:['111','100','110','100','100'],G:['011','100','101','101','011'],H:['101','101','111','101','101'],I:['111','010','010','010','111'],K:['101','101','110','101','101'],L:['100','100','100','100','111'],M:['101','111','111','101','101'],N:['101','111','111','111','101'],O:['010','101','101','101','010'],P:['111','101','111','100','100'],R:['110','101','110','101','101'],S:['011','100','010','001','110'],T:['111','010','010','010','010'],U:['101','101','101','101','111'],Y:['101','101','010','010','010'],' ':['000','000','000','000','000']};
+
+/* ---------- Gym: strength data ---------- */
+const GY_MUS=['traps','shoulders','rdelt','chest','biceps','triceps','forearms','abs','lats','lowback','glutes','quads','hams','calves'];
+const GY_MN={traps:'Traps',shoulders:'Shoulders',rdelt:'Rear shoulders',chest:'Chest',biceps:'Biceps',triceps:'Triceps',forearms:'Forearms',abs:'Abs',lats:'Lats',lowback:'Lower back',glutes:'Glutes',quads:'Quads',hams:'Hamstrings',calves:'Calves'};
+const GY_RANK=['Untrained','Beginner','Novice','Intermediate','Advanced','Elite'];
+const GY_RC=[['#e3e6ea','#a3aab4'],['#b9d2fa','#3b72de'],['#aeeadf','#119c88'],['#cdeea8','#55a326'],['#fce59c','#dc9a00'],['#fcbfae','#dc3f22']];
+// Strength Level standards for men at 80 kg bodyweight (strengthlevel.com, read 1 Dec 2026): beginner, novice, intermediate, advanced, elite.
+// Types: d = kg per dumbbell, b = kg barbell or machine total, r = bodyweight reps, w = bodyweight plus added kg against the machine standard.
+// Other bodyweights scale linearly. A name without "barbell" counts as dumbbell for RDLs, because the templates are dumbbell-based.
+const GY_STD=[
+ [/rear.?delt|reverse fl/i,'d',[3,9,17,29,42],'rdelt traps','Dumbbell reverse fly'],
+ [/face ?pull/i,'b',[15,29,47,69,95],'rdelt traps','Face pull'],
+ [/(db|dumbbell|seated).*(shoulder|overhead) press|(shoulder|overhead) press.*(db|dumbbell)|arnold/i,'d',[15,22,31,42,54],'shoulders triceps','Dumbbell shoulder press'],
+ [/overhead press|\bohp\b|military|shoulder press/i,'b',[33,46,62,81,101],'shoulders triceps','Shoulder press'],
+ [/chest.?supported|incline.*row|row.*incline/i,'d',[14,24,37,53,71],'lats traps rdelt biceps','Chest-supported dumbbell row'],
+ [/incline/i,'d',[22,29,39,50,62],'chest shoulders triceps','Incline dumbbell bench press'],
+ [/(db|dumbbell).*(press|bench)|(flat|chest).*(db|dumbbell)/i,'d',[19,28,40,53,68],'chest shoulders triceps','Dumbbell bench press'],
+ [/bench/i,'b',[56,75,98,124,151],'chest shoulders triceps','Bench press'],
+ [/lateral raise|side raise/i,'d',[5,10,16,25,34],'shoulders','Dumbbell lateral raise'],
+ [/hammer/i,'d',[11,16,24,33,42],'biceps forearms','Hammer curl'],
+ [/leg curl|hamstring curl/i,'b',[30,46,66,90,116],'hams','Lying leg curl'],
+ [/curl/i,'d',[8,14,22,32,42],'biceps forearms','Dumbbell curl'],
+ [/push-?down/i,'b',[22,36,56,80,107],'triceps','Tricep pushdown'],
+ [/tricep|skull|kickback/i,'d',[6,12,22,33,47],'triceps','Dumbbell tricep extension'],
+ [/pull-?ups?|chin-?ups?/i,'r',[1,7,13,21,28],'lats biceps','Pull-ups'],
+ [/pull-?down/i,'b',[47,64,85,108,133],'lats biceps','Lat pulldown'],
+ [/chest.?supported/i,'d',[14,24,37,53,71],'lats traps rdelt biceps','Chest-supported dumbbell row'],
+ [/cable row|seated row/i,'b',[47,65,87,112,140],'lats traps biceps','Seated cable row'],
+ [/(db|dumbbell|one.?arm).*row|row.*(db|dumbbell)/i,'d',[19,30,43,59,76],'lats traps biceps','Dumbbell row'],
+ [/row/i,'b',[48,66,88,114,141],'lats traps biceps lowback','Bent over row'],
+ [/shrug/i,'d',[17,28,44,63,84],'traps','Dumbbell shrug'],
+ [/bulgarian|split squat/i,'d',[13,22,33,47,63],'quads glutes','Dumbbell Bulgarian split squat'],
+ [/lunge/i,'d',[10,18,30,45,62],'quads glutes','Dumbbell lunge'],
+ [/goblet/i,'d',[15,26,41,59,80],'quads glutes','Goblet squat'],
+ [/leg press/i,'b',[109,162,230,309,395],'quads glutes','Sled leg press'],
+ [/leg extension/i,'b',[48,72,103,140,180],'quads','Leg extension'],
+ [/barbell.*(romanian|rdl)|(romanian|rdl).*barbell/i,'b',[65,92,125,163,203],'hams glutes lowback','Romanian deadlift'],
+ [/romanian|\brdl\b/i,'d',[19,30,44,61,79],'hams glutes lowback','Dumbbell Romanian deadlift'],
+ [/hip thrust|glute bridge/i,'b',[56,96,149,213,285],'glutes hams','Hip thrust'],
+ [/deadlift/i,'b',[89,119,155,196,239],'hams glutes lowback traps','Deadlift'],
+ [/squat/i,'b',[75,101,132,168,206],'quads glutes','Squat'],
+ [/calf/i,'w',[49,88,141,207,282],'calves','Machine calf raise'],
+ [/leg raise|knee raise|toes to bar/i,'r',[1,9,17,28,38],'abs','Hanging leg raise'],
+ [/\bdips?\b/i,'r',[3,10,20,31,42],'triceps chest','Dips'],
+ [/push-?ups?/i,'r',[6,20,38,60,84],'chest triceps shoulders','Push-ups'],
+ [/back extension|hyperextension|good morning/i,null,null,'lowback glutes hams',''],
+ [/crunch|plank|sit-?up|ab wheel|rollout|russian twist/i,null,null,'abs',''],
+ [/fly|flye|pec deck|crossover/i,null,null,'chest shoulders',''],
+ [/front raise/i,null,null,'shoulders',''],
+ [/wrist|farmer/i,null,null,'forearms traps','']];
+let GY_TM=null,GY_TMK='';
+function gyTagMap(){const k=(S.cfg&&S.cfg.tpl)||'';if(GY_TM&&GY_TMK===k)return GY_TM;const o={};Object.values(tpls()).forEach(a=>a.forEach(e=>{if(e.m){const m=e.m.split(/[ ,]+/).filter(x=>GY_MN[x]);if(m.length)o[e.n.toLowerCase()]=m}}));GY_TM=o;GY_TMK=k;return o}
+function gyStd(n){return GY_STD.find(x=>x[0].test(String(n)))||null}
+function gyMus(n){const t=gyTagMap()[String(n).toLowerCase()];if(t)return t;const s=gyStd(n);return s?s[3].split(' '):[]}
+const gyBW=()=>{const l=typeof bwLast==='function'?bwLast():null;return l&&+l.v>30?+l.v:80};
+function gyThr(sd,bw){return sd[1]==='r'?sd[2].map(r=>bw*(1+r/30)):sd[2].map(k=>k*bw/80)}
+function gyLoad(sd,w,bw){w=num(w);return sd&&(sd[1]==='r'||sd[1]==='w')?bw+w:w}
+function gyE1(sd,w,r,bw){r=Math.min(+r||0,100);if(r<1)return 0;const ld=gyLoad(sd,w,bw);if(ld<=0)return 0;return ld*(1+(sd&&sd[1]==='r'?r:Math.min(r,15))/30)}
+// 30 levels per rank. Inside a rank each level is an equal step on a log scale (about 1 to 2 percent stronger).
+// Below Beginner the scale starts at half the Beginner standard. Past Elite every 1 percent is a level.
+function gyLevel(e1,T){if(!(e1>0))return{l:0,r:0,f:0};let r=0;while(r<5&&e1>=T[r])r++;
+ if(r<5){const a=r?T[r-1]:T[0]*.5,b=T[r],f=e1<=a?0:Math.log(e1/a)/Math.log(b/a);return{l:Math.max(1,Math.floor(r*30+f*30)+1),r,f}}
+ const x=Math.log(e1/T[4])/Math.log(1.01);return{l:151+Math.floor(x),r:5,f:(x%30)/30}}
+function gyNeed(T,l){const L=l;const r=Math.min(5,Math.floor(L/30));if(r>=5)return T[4]*Math.pow(1.01,L-150);const a=r?T[r-1]:T[0]*.5,b=T[r];return a*Math.pow(b/a,(L-r*30)/30)}
+function gyNextTxt(x){const sd=x.sd;if(!sd)return'';const bw=gyBW(),T=gyThr(sd,bw),need=gyNeed(T,x.lv.l)+.01,r=x.r||8,ld=gyLoad(sd,x.w,bw);
+ const reps=Math.ceil((need/ld-1)*30);if(sd[1]==='r'||sd[1]==='w'){if(reps<=Math.max(r+3,r*1.25))return`${reps} reps${num(x.w)?' with '+num(x.w)+' kg':''}`}else if(reps>r&&reps<=Math.min(15,r+3))return`${x.w} kg × ${reps}`;
+ let w=need/(1+Math.min(r,15)/30);if(sd[1]==='r'||sd[1]==='w')w-=bw;const st=sd[1]==='d'?1:2.5;w=Math.ceil(w/st)*st;return`${w} kg × ${r}`}
+const gyShade=(r,f)=>{const[a,b]=GY_RC[r].map(h=>[1,3,5].map(j=>parseInt(h.slice(j,j+2),16)));const t=r?.25+.75*Math.min(1,f):1;return a.map((v,i)=>Math.round(v+(b[i]-v)*t))};
+
+let GY_ST=null,GY_STK='';
+// All gym numbers come from the workout log: best lift per exercise, levels per muscle, PRs, volume and coins.
+function gyStats(){const bw=gyBW(),L=S.log||[],k=L.length+'|'+bw+'|'+((S.cfg&&S.cfg.tpl)||'').length+'|'+(L.length?JSON.stringify(L[L.length-1]).length:0)+'|'+(S.fl||[]).length+'|'+JSON.stringify(S.gy||{});
+ if(GY_ST&&GY_STK===k)return GY_ST;
+ const ex={};let vol=0,sets=0,coins=0,legacy=0;
+ L.forEach((l,li)=>{const seen={};let ls=0;(l.ex||[]).forEach(e=>{const sd=gyStd(e.n);let best=0,bs=null;
+  (e.s||[]).forEach(s=>{const w=num(s.w),r=+s.r||0;if(r<1)return;ls++;vol+=gyLoad(sd,w,bw)*r;const v=gyE1(sd,w,r,bw);if(v>best){best=v;bs={w,r}}});
+  if(!bs)return;const x=ex[e.n]||(ex[e.n]={n:e.n,b:0,w:0,r:0,d:'',prs:0,h:[]});x.h.push([l.date,best]);
+  if(x.b&&best>x.b*1.0001&&!seen[e.n]){x.prs++;seen[e.n]=1}
+  if(best>x.b){x.b=best;x.w=bs.w;x.r=bs.r;x.d=l.date}});
+  sets+=ls;if(l.co!=null)coins+=l.co;else legacy+=ls*5});
+ Object.values(ex).forEach(x=>{const sd=gyStd(x.n);x.sd=sd&&sd[1]?sd:null;x.mus=gyMus(x.n);x.lv=x.sd?gyLevel(x.b,gyThr(x.sd,bw)):{l:0,r:0,f:0}});
+ const mus={};GY_MUS.forEach(m=>mus[m]={l:0,r:0,f:0,ex:null,any:false});
+ Object.values(ex).forEach(x=>x.mus.forEach((m,i)=>{if(!mus[m])return;mus[m].any=true;if(!x.sd)return;const l=i?Math.max(1,x.lv.l-8):x.lv.l;if(l>mus[m].l){const T=gyThr(x.sd,bw);let r=Math.min(5,Math.floor((l-1)/30));const f=((l-1)%30)/30;mus[m]={l,r,f,ex:x,any:true,T}}}));
+ const ws=weekStart(D()),wk={};GY_MUS.forEach(m=>wk[m]=0);L.filter(l=>l.date>=ws).forEach(l=>(l.ex||[]).forEach(e=>gyMus(e.n).forEach((m,i)=>{if(wk[m]!=null)wk[m]+=i?(e.s||[]).length/2:(e.s||[]).length})));
+ const fl=flows();(S.fl||[]).forEach(f=>{if(f.co!=null)coins+=f.co;else legacy+=Math.round((fl[f.n]||[]).reduce((a,x)=>a+x[1],0)/60)})
+ const col={};L.forEach((l,i)=>{const d=gyDrop(l,i);col[d]=(col[d]||0)+1});
+ const dup=Object.values(col).reduce((a,n)=>a+(n-1),0);
+ const g=S.gy||{},earned=coins+legacy+dup*15,bal=earned-(g.sp||0);
+ const tr=Object.values(mus),body=Math.round(tr.reduce((a,m)=>a+m.l,0)/tr.length);
+ GY_ST={ex,mus,wk,vol,sets,coins:bal,earned,legacy,col,body,bw};GY_STK=k;return GY_ST}
+
+/* ---------- Gym: collectibles ---------- */
+const GY_COL=[['Lifting chalk',0,'cl'],['Gym towel',0,'tw'],['Shaker bottle',0,'sh'],['Wrist wraps',0,'ww'],['Resistance band',0,'rb'],['Jump rope',0,'jr'],['Foam roller',0,'fr'],['Sweatband',0,'sb'],['Water jug',0,'wj'],['Gym bag',0,'gb'],['Lifting gloves',0,'lg'],['Knee sleeves',0,'ks'],
+ ['Lifting belt',1,'lb'],['Lifting straps',1,'ls'],['Weighted vest',1,'wv'],['Vintage dumbbell',1,'vd'],['Stopwatch',1,'st'],['Retro poster',1,'rp'],['Protein tub',1,'pt'],
+ ['Chrome collar',2,'cc'],['Signed boxing glove',2,'bg'],['Boombox',2,'bb'],['Plate clock',2,'pc'],['Championship belt',2,'cb'],
+ ['Golden kettlebell',3,'gk'],['Golden dumbbell',3,'gd'],['Diamond plate',3,'dp'],['Olympic medal',3,'om']];
+const GY_RAR=[['Common','#8a94a3'],['Rare','#3b82f6'],['Epic','#a855f7'],['Legendary','#e0a106']];
+function gyDrop(l,i){const r=pxHash(l.date+'|'+l.tpl+'|'+i)/4294967296,rar=r<.02?3:r<.12?2:r<.40?1:0,pool=GY_COL.map((x,j)=>[x,j]).filter(([x])=>x[1]===rar),q=pxHash('d'+i+l.date)%pool.length;return pool[q][1]}
+// Small pixel icons for collectibles: one shape per kind, coloured by rarity.
+function gyColIcon(i,own){const x=GY_COL[i],cv=document.createElement('canvas');cv.width=16;cv.height=16;const c=cv.getContext('2d'),a=own?GY_RAR[x[1]][1]:'#c9ced6',b=own?'#1f2937':'#aab1bb',g=own?'#fbbf24':'#d5dae0';
+ const S2={cl:['......','.bbbb.','.aaaa.','.aaaa.','.aaaa.','......'],tw:['aaaaaa','a....a','aaaaaa','a....a','aaaaaa','......'],sh:['..bb..','.aaaa.','.aaaa.','.aaaa.','.aaaa.','..bb..'],ww:['aa..aa','aa..aa','bb..bb','aa..aa','aa..aa','......'],rb:['.aaaa.','a....a','a....a','a....a','.aaaa.','......'],jr:['b....b','a....a','.a..a.','..aa..','......','......'],fr:['......','aaaaaa','abbbba','aaaaaa','......','......'],sb:['......','.aaaa.','a....a','.aaaa.','......','......'],wj:['..bb..','.aaaa.','aaaaaa','aaaaaa','aaaaaa','......'],gb:['..bb..','.b..b.','aaaaaa','aaaaaa','aaaaaa','......'],lg:['a.a.a.','aaaaa.','aaaaaa','aaaaa.','.aaa..','......'],ks:['.aa...','.aa...','.bb...','.aa...','.aa...','......'],
+  lb:['......','aaaaaa','aabbaa','aaaaaa','......','......'],ls:['a....a','a....a','aa..aa','.a..a.','.a..a.','......'],wv:['a.aa.a','aaaaaa','abaaba','aaaaaa','aaaaaa','......'],vd:['......','b....b','baaaab','b....b','......','......'],st:['..b...','.aaa..','a...a.','a.b.a.','.aaa..','......'],rp:['aaaaaa','abbbba','ab..ba','abbbba','aaaaaa','......'],pt:['.bbbb.','aaaaaa','aggaaa','aaaaaa','aaaaaa','......'],
+  cc:['.aaaa.','a.bb.a','a.bb.a','.aaaa.','......','......'],bg:['.aaa..','aaaaa.','aaaaaa','aaaaaa','.bbbb.','......'],bb:['aaaaaa','abaaba','aaaaaa','abaaba','aaaaaa','......'],pc:['.aaaa.','aa.baa','a..b.a','aa..aa','.aaaa.','......'],cb:['......','aaaaaa','aagg aa'.replace(' ',''),'aaaaaa','......','......'],
+  gk:['.gggg.','.g..g.','gggggg','gggggg','.gggg.','......'],gd:['......','g....g','gggggg','g....g','......','......'],dp:['.aaaa.','aa..aa','a.gg.a','aa..aa','.aaaa.','......'],om:['.a..a.','..aa..','.gggg.','gggggg','.gggg.','......']};
+ const rows=S2[x[2]]||S2.cl;rows.forEach((r,j)=>[...r].forEach((ch,k)=>{const col=ch==='a'?a:ch==='b'?b:ch==='g'?g:null;if(col){c.fillStyle=col;c.fillRect(2+k*2,2+j*2,2,2)}}));return cv.toDataURL()}
+
+/* ---------- Gym: the lifter (your outlined picture, coloured per muscle) ---------- */
+let GY_IMG=null;
+// The lifter as 16-bit pixel art: your picture is reduced to a 225 x 250 grid (4 x 4 source pixels per cell).
+// Each cell is outside (transparent), black line, or flat fill. Grey hatching is dropped, and specks outside the two figures are removed.
+const GY_BW=225,GY_BH=250,GY_K=4;
+function gyImgs(){if(GY_IMG)return GY_IMG;GY_IMG=new Promise(ok=>{const a=new Image(),m=new Image();let n=0;const done=()=>{if(++n<2)return;const W=900,H=998,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.drawImage(m,0,0);const md=c.getImageData(0,0,W,H).data;c.clearRect(0,0,W,H);c.drawImage(a,0,0);const ad=c.getImageData(0,0,W,H).data;
+  const w=GY_BW,h=GY_BH,id=new Uint8Array(w*h),kind=new Uint8Array(w*h),shd=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let body=0,dark=0,lum=0;const cnt={};for(let j=0;j<GY_K;j++)for(let i=0;i<GY_K;i++){const X=x*GY_K+i,Y=y*GY_K+j;if(X>=W||Y>=H)continue;const q=(Y*W+X)*4;if(md[q+3]){body++;const v=md[q]>>4;cnt[v]=(cnt[v]||0)+1}const l=ad[q]*.3+ad[q+1]*.59+ad[q+2]*.11;lum+=l;if(l<80)dark++}
+   const k=y*w+x;if(body<6){kind[k]=0;continue}let best=0,bn=-1;for(const v in cnt)if(cnt[v]>bn){bn=cnt[v];best=+v}id[k]=best;kind[k]=dark>=11?2:1;shd[k]=lum/16<170?1:0}
+  // keep only the two biggest connected figures
+  const comp=new Int32Array(w*h).fill(-1),sizes=[];for(let k0=0;k0<w*h;k0++){if(!kind[k0]||comp[k0]>=0)continue;const ci=sizes.length,st=[k0];comp[k0]=ci;let sz=0;while(st.length){const k=st.pop();sz++;const x=k%w;for(const nb of[x>0?k-1:-1,x<w-1?k+1:-1,k-w,k+w])if(nb>=0&&nb<w*h&&kind[nb]&&comp[nb]<0){comp[nb]=ci;st.push(nb)}}sizes.push(sz)}
+  const keep=sizes.map((s2,i)=>[s2,i]).sort((p,q)=>q[0]-p[0]).slice(0,2).map(x=>x[1]);for(let k=0;k<w*h;k++)if(kind[k]&&!keep.includes(comp[k]))kind[k]=0;
+  // black silhouette edge, then drop lonely line dots inside the body
+  const k2=kind.slice();for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x;if(!kind[k])continue;if(x===0||y===0||x===w-1||y===h-1||!kind[k-1]||!kind[k+1]||!kind[k-w]||!kind[k+w])k2[k]=2;else if((id[k+1]!==id[k]&&id[k+1]>id[k])||(id[k+w]!==id[k]&&id[k+w]>id[k]))k2[k]=2}
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x;if(k2[k]!==2||kind[k-1]===0||kind[k+1]===0||kind[k-w]===0||kind[k+w]===0)continue;let nb=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)if((i||j)&&k2[k+j*w+i]===2)nb++;if(nb<=1)k2[k]=1}
+  GY_HITD={W:w,H:h,id,kind:k2,shd};ok(GY_HITD)};
+ a.onload=done;m.onload=done;a.onerror=m.onerror=()=>ok(null);a.src='img/lifter.png';m.src='img/lifter-mask.png'});return GY_IMG}
+function gyBodyPaint(cv,colOf,sel){gyImgs().then(D0=>{if(!D0||!cv.isConnected)return;const{W,H,id,kind,shd}=D0;cv.width=W;cv.height=H;const c=cv.getContext('2d'),img=c.createImageData(W,H),p=img.data,skin=[247,214,184];
+ for(let i=0;i<W*H;i++){const kd=kind[i];if(!kd)continue;let col;if(kd===2)col=[17,17,17];else{const v=id[i];col=v?colOf[v-1]:skin;if(sel&&!(v&&GY_MUS[v-1]===sel))col=v?[232,234,238]:[246,236,226];if(shd[i])col=col.map(q=>q*.86)}p[i*4]=col[0];p[i*4+1]=col[1];p[i*4+2]=col[2];p[i*4+3]=255}
+ c.putImageData(img,0,0)})}
+function gyBodyDraw(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const x=st.mus[m];return x.l?gyShade(x.r,x.f):x.any?[200,206,214]:[226,229,233]}),sel)}
+function gyBodyHit(cv,e){if(!GY_HITD)return'';const{W,H,id,kind}=GY_HITD,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<4;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const k=y*W+x;if(kind[k]&&id[k])return GY_MUS[id[k]-1]}return''}
+let GY_HITD=null;
+
+/* ---------- Gym: the room (isometric, 16-bit pixels) ---------- */
+const GY_W=240,GY_H=176,GY_O=[120,56],GY_U=8;
+const gyP=(x,y,z=0)=>[GY_O[0]+(x-y)*GY_U,GY_O[1]+(x+y)*GY_U/2-z*GY_U];
+function gyBox(c,x,y,z,w,d,h,t,l,r){pxPoly(c,[gyP(x,y+d,z),gyP(x+w,y+d,z),gyP(x+w,y+d,z+h),gyP(x,y+d,z+h)],l);pxPoly(c,[gyP(x+w,y,z),gyP(x+w,y+d,z),gyP(x+w,y+d,z+h),gyP(x+w,y,z+h)],r);pxPoly(c,[gyP(x,y,z+h),gyP(x+w,y,z+h),gyP(x+w,y+d,z+h),gyP(x,y+d,z+h)],t)}
+const gyQL=(c,y0,y1,z0,z1,col)=>pxPoly(c,[gyP(0,y0,z0),gyP(0,y1,z0),gyP(0,y1,z1),gyP(0,y0,z1)],col);// on the left wall (x = 0)
+const gyQR=(c,x0,x1,z0,z1,col)=>pxPoly(c,[gyP(x0,0,z0),gyP(x1,0,z0),gyP(x1,0,z1),gyP(x0,0,z1)],col);// on the right wall (y = 0)
+const gyQF=(c,x0,y0,x1,y1,col,z=0)=>pxPoly(c,[gyP(x0,y0,z),gyP(x1,y0,z),gyP(x1,y1,z),gyP(x0,y1,z)],col);
+
+// Locations, in the order you unlock them. Each draws its own sky and scenery; slab = the ground block under the room.
+const GY_LOC=[
+ {n:'Garage',p:0,slab:['#7d7f84','#64666b'],bg(c){pxSky(c,GY_W,['#86b8e0','#9cc6e6','#b3d3ec','#c8e0f1','#dcecf6'],14);[[18,16],[150,10],[200,24]].forEach(([x,y])=>gyCloud(c,x,y));for(let i=0;i<9;i++){const x=i*28-6,h=22+(i*7)%12,col=['#c98d6a','#d9c3a0','#9fb3c8','#e3d5b8'][i%4];pxF(c,x,96-h,24,h,col);pxPoly(c,[[x-2,96-h],[x+12,84-h],[x+26,96-h]],'#8a4a3a');pxF(c,x+5,100-h,5,5,'#fff6c4');pxF(c,x+14,100-h,5,5,'#cfe3f2')}pxF(c,0,96,GY_W,80,'#7fae5a');pxF(c,0,120,GY_W,10,'#585b61');for(let x=0;x<GY_W;x+=16)pxF(c,x,124,8,1,'#e8e2c8')}},
+ {n:'City rooftop',p:200,slab:['#6b6f78','#555962'],bg(c){pxSky(c,GY_W,['#f3a76f','#f5b983','#f3c999','#d9cfc0','#b7c8d8'],14);pxDisc(c,186,40,9,'#ffe1a8');const R=pxRand(7);for(let i=0;i<16;i++){const x=i*16-4,h=40+Math.floor(R()*70),col=['#3d4a63','#4a587a','#56658a','#36425a'][i%4];pxF(c,x,150-h,14,h+30,col);for(let y=150-h+4;y<150;y+=6)for(let wx=x+2;wx<x+12;wx+=4)if(R()>.4)pxF(c,wx,y,2,3,R()>.5?'#ffd98a':'#9fb6d6')}}},
+ {n:'Beach',p:450,slab:['#e3c48f','#c9a874'],bg(c){pxSky(c,GY_W,['#5fb4ea','#76c0ee','#8ecbf1','#a8d7f4','#c3e4f7'],14);pxDisc(c,40,30,9,'#fff3b0');gyCloud(c,150,18);gyCloud(c,200,34);pxF(c,0,84,GY_W,40,'#2c8fc9');for(let y=86;y<124;y+=4)for(let x=(y%8);x<GY_W;x+=12)pxF(c,x,y,5,1,'#5fb7e6');pxF(c,0,124,GY_W,60,'#f0d9a4');for(let x=0;x<GY_W;x+=3)pxF(c,x,123+(x%2),2,1,'#ffffff');gyPalm(c,22,124);gyPalm(c,214,126)}},
+ {n:'Forest cabin',p:800,slab:['#6b5640','#54432f'],bg(c){pxSky(c,GY_W,['#9cc9e8','#b0d4ec','#c6dff0','#d9e9f3'],16);gyCloud(c,30,14);pxRidge(c,GY_W,GY_H,[[30,60,.6],[120,52,.5],[210,58,.6]],'#6f9a7a');for(let i=0;i<20;i++)gyPine(c,i*13-4,104+(i%3)*4,'#2f6b45','#24563a');pxF(c,0,112,GY_W,70,'#3d7a4c');for(let i=0;i<16;i++)gyPine(c,i*17,150+(i%2)*8,'#2a6040','#1f4d33')}},
+ {n:'Desert',p:1200,slab:['#c9925a','#ad7a46'],bg(c){pxSky(c,GY_W,['#f6c16f','#f7cd88','#f6d9a2','#f2e3bf'],16);pxDisc(c,196,30,11,'#fff0c2');pxRidge(c,GY_W,GY_H,[[40,70,.5],[110,62,.4],[200,72,.5]],'#d79a5c','#e7b073');pxWave(c,GY_W,GY_H,104,6,30,0,'#e8b46e','#f2c98a');pxWave(c,GY_W,GY_H,128,5,24,40,'#dca263','#ebb877');gyCactus(c,24,120);gyCactus(c,208,134)}},
+ {n:'Mountain top',p:1700,slab:['#7a6c60','#5c5148'],bg(c){pxSky(c,GY_W,['#5aa9e6','#6db4ea','#80bfee','#94caf1','#a8d5f4','#bde0f7'],12);[[14,14],[150,8],[196,26]].forEach(([x,y])=>gyCloud(c,x,y));pxRidge(c,GY_W,GY_H,[[24,46,.9],[80,34,.8],[150,50,.9],[205,30,.75]],'#8a9bb8',48);pxRidge(c,GY_W,GY_H,[[0,92,.5],[60,82,.6],[130,96,.5],[200,78,.55],[240,88,.5]],'#6b82a5');pxRidge(c,GY_W,GY_H,[[30,124,.35],[120,116,.3],[210,122,.35]],'#566c8f')}},
+ {n:'Arctic',p:2300,slab:['#cfe3ee','#a9c6d6'],bg(c){pxSky(c,GY_W,['#0d1b3a','#14264a','#1b335b','#24426c'],18);const R=pxRand(3);for(let i=0;i<40;i++)pxF(c,Math.floor(R()*GY_W),Math.floor(R()*60),1,1,'#ffffff');for(let x=0;x<GY_W;x++){const y=24+Math.round(Math.sin(x/22)*8);pxF(c,x,y,1,10,'rgba(80,240,170,.35)');pxF(c,x,y+4,1,4,'rgba(120,255,200,.45)')}pxRidge(c,GY_W,GY_H,[[40,80,.6],[130,70,.5],[220,82,.6]],'#dbeaf3','#ffffff');pxF(c,0,118,GY_W,70,'#eaf3f8');for(let x=0;x<GY_W;x+=9)pxF(c,x,118+(x%3),5,1,'#c6dbe8')}},
+ {n:'Volcano',p:3000,slab:['#3b2a2a','#2a1d1d'],bg(c){pxSky(c,GY_W,['#2a0f14','#4a1418','#6e1e1a','#9a3216','#c4501a'],14);pxRidge(c,GY_W,GY_H,[[180,40,1.1]],'#3d2a2a');pxF(c,172,40,16,4,'#ff7a1a');for(let y=44;y<100;y+=3)pxF(c,178+((y*7)%5)-2,y,3,2,'#ff9a2a');const R=pxRand(9);for(let i=0;i<18;i++)pxF(c,160+Math.floor(R()*40),Math.floor(R()*36),2,2,'#ffb347');pxRidge(c,GY_W,GY_H,[[30,100,.4],[100,92,.35]],'#2e1f1f');pxF(c,0,140,GY_W,40,'#1f1414');for(let x=0;x<GY_W;x+=7)pxF(c,x,142+(x%4),4,1,'#ff5a14')}},
+ {n:'Under the sea',p:3800,slab:['#c9b98a','#a8996e'],bg(c){pxF(c,0,0,GY_W,GY_H,'#1d87b8');pxSky(c,GY_W,['#0b4f7a','#0e5c8a','#126b9b','#1779ab','#1d87b8'],16);for(let x=0;x<GY_W;x+=20)for(let y=0;y<60;y+=2)if((x+y)%6<2)pxF(c,x+((y*3)%9),y,2,1,'rgba(160,220,255,.25)');const R=pxRand(5);for(let i=0;i<14;i++){const x=Math.floor(R()*GY_W),y=20+Math.floor(R()*90);pxF(c,x,y,2,2,'rgba(200,240,255,.6)')}gyFish(c,30,40,'#f4a63a');gyFish(c,190,60,'#f25c7a');gyFish(c,60,90,'#ffe14a');pxF(c,0,80,GY_W,48,'#2394c4');pxF(c,0,128,GY_W,60,'#d8c48f');for(let i=0;i<10;i++)gySeaweed(c,8+i*24,130+(i%3)*6)}},
+ {n:'Moon base',p:4700,slab:['#8f8f96','#707078'],bg(c){pxF(c,0,0,GY_W,GY_H,'#05060c');const R=pxRand(11);for(let i=0;i<70;i++)pxF(c,Math.floor(R()*GY_W),Math.floor(R()*110),1,1,R()>.8?'#ffe9b0':'#ffffff');pxDisc(c,192,34,16,'#2f6fbf');pxDisc(c,188,30,6,'#4fa35a');pxDisc(c,198,40,4,'#4fa35a');pxF(c,178,24,8,2,'#ffffff');pxWave(c,GY_W,GY_H,118,4,40,0,'#a6a6ad','#c4c4ca');[[30,140,8],[200,150,10],[110,166,6]].forEach(([x,y,r])=>{pxDisc(c,x,y,r,'#8a8a92');pxDisc(c,x+1,y+1,r-2,'#9a9aa2')})}},
+ {n:'Space station',p:5700,slab:['#5a6272','#444b59'],bg(c){pxF(c,0,0,GY_W,GY_H,'#070a18');const R=pxRand(13);for(let i=0;i<80;i++)pxF(c,Math.floor(R()*GY_W),Math.floor(R()*GY_H),1,1,R()>.85?'#9fd3ff':'#ffffff');for(let x=0;x<GY_W;x++){const y=Math.round(150-Math.sqrt(Math.max(0,320*320-(x-120)**2))+300);if(y<GY_H){pxF(c,x,y,1,GY_H-y,'#2e6db8');pxF(c,x,y,1,2,'#9fd3ff')}}pxF(c,10,30,40,4,'#9aa3b5');pxF(c,26,22,8,20,'#6b7488');pxF(c,4,28,6,8,'#3f6fbf');pxF(c,50,28,6,8,'#3f6fbf')}},
+ {n:'Mars',p:6800,slab:['#9c4a2c','#7d3a22'],bg(c){pxSky(c,GY_W,['#d9935e','#dfa070','#e4ad82','#e8ba95'],16);pxDisc(c,40,26,5,'#f6e6cf');pxRidge(c,GY_W,GY_H,[[60,62,.7],[170,54,.6]],'#b0562f','#c4663a');pxWave(c,GY_W,GY_H,110,5,34,10,'#c2603a','#d47448');pxF(c,0,140,GY_W,40,'#a84f2e');[[30,150],[190,158],[120,170]].forEach(([x,y])=>{pxF(c,x,y,6,3,'#7d3a22');pxF(c,x+1,y-1,4,1,'#c96a42')})}},
+ {n:'Deep space',p:8000,slab:['#3a3550','#2a263c'],bg(c){pxF(c,0,0,GY_W,GY_H,'#06030f');for(let y=0;y<GY_H;y+=2)for(let x=0;x<GY_W;x+=2){const v=Math.sin(x/23+y/31)+Math.sin(x/11-y/17);if(v>1.1)pxF(c,x,y,2,2,'rgba(200,80,220,.35)');else if(v>.7)pxF(c,x,y,2,2,'rgba(80,120,240,.3)')}const R=pxRand(17);for(let i=0;i<90;i++)pxF(c,Math.floor(R()*GY_W),Math.floor(R()*GY_H),1,1,'#ffffff');pxDisc(c,40,40,6,'#fff3c4');for(let a=0;a<6.28;a+=.05){const x=Math.round(196+Math.cos(a)*18),y=Math.round(36+Math.sin(a)*5);pxF(c,x,y,1,1,'#e7c78a')}pxDisc(c,196,36,9,'#c98a5a')}}];
+function gyCloud(c,x,y){pxF(c,x,y,22,5,'#ffffff');pxF(c,x+5,y-3,12,3,'#ffffff');pxF(c,x+2,y+5,18,1,'#e4f1fa')}
+function gyPalm(c,x,y){for(let i=0;i<26;i++)pxF(c,x+Math.round(Math.sin(i/9)*3),y-i,3,1,'#8a5a3a');const t=[x+2,y-26];[[-10,4],[10,4],[-8,-3],[8,-3],[0,-6]].forEach(([dx,dy])=>{for(let k=0;k<8;k++)pxF(c,t[0]+Math.round(dx*k/8),t[1]+Math.round(dy*k/8)+Math.round(k*k/16),2,1,'#3f9a4f')})}
+function gyPine(c,x,y,a,b){for(let i=0;i<5;i++){pxF(c,x+5-i,y-18+i*3,2+i*2,3,i%2?a:b)}pxF(c,x+5,y-3,2,4,'#5a3d28')}
+function gyCactus(c,x,y){pxF(c,x,y-20,4,20,'#4f8a4a');pxF(c,x-5,y-14,5,3,'#4f8a4a');pxF(c,x-5,y-18,3,6,'#4f8a4a');pxF(c,x+4,y-10,5,3,'#4f8a4a');pxF(c,x+6,y-15,3,7,'#4f8a4a');pxF(c,x+1,y-20,1,20,'#6aa860')}
+function gyFish(c,x,y,col){pxF(c,x,y,8,4,col);pxF(c,x+1,y-1,6,1,col);pxF(c,x+1,y+4,6,1,col);pxPoly(c,[[x-4,y-2],[x,y+2],[x-4,y+6]],col);pxF(c,x+6,y+1,1,1,'#0b2030')}
+function gySeaweed(c,x,y){for(let i=0;i<22;i++)pxF(c,x+Math.round(Math.sin(i/3)*2),y-i,2,1,i%4<2?'#2f8f5a':'#3fa86a')}
+
+// Walls and floors you can upgrade, in order.
+const GY_WALLS=[{n:'Concrete',p:0,l:'#b9bcc1',r:'#c9ccd1',t:'#dcdee2'},{n:'Brick',p:150,l:'#a65d45',r:'#b8694f',t:'#ddd0b6'},{n:'Wood',p:300,l:'#a8774a',r:'#b8875a',t:'#e2c9a0'},{n:'White tiles',p:500,l:'#e6eaee',r:'#f1f4f7',t:'#ffffff'},
+ {n:'Marble',p:800,l:'#e2ded8',r:'#ece9e4',t:'#f6f4f0'},{n:'Dark slate',p:1200,l:'#3a3f4b',r:'#454b58',t:'#5b6272'},{n:'Glass',p:1700,l:'rgba(150,205,240,.55)',r:'rgba(170,215,245,.5)',t:'#d6e9f5'},{n:'Neon',p:2400,l:'#1d1b2e',r:'#25233a',t:'#3b3858'}];
+const GY_FLOORS=[{n:'Concrete',p:0,a:'#9a9da3',b:'#8f9298'},{n:'Wood',p:120,a:'#c08f5e',b:'#b2825a'},{n:'Rubber',p:280,a:'#33363d',b:'#2b2e34'},{n:'Checker',p:550,a:'#f1f1f1',b:'#2a2a2e'},{n:'Marble',p:900,a:'#ece8e2',b:'#ddd7cf'},{n:'Steel grid',p:1400,a:'#7d8794',b:'#6c7683'}];
+function gyWallDraw(c,wi){const w=GY_WALLS[wi]||GY_WALLS[0];gyQL(c,0,10,0,6,w.l);gyQR(c,0,10,0,6,w.r);
+ if(wi===0){for(let z=1;z<6;z+=1.5){gyQL(c,0,10,z,z+.12,'rgba(0,0,0,.06)');gyQR(c,0,10,z,z+.12,'rgba(0,0,0,.06)')}}
+ if(wi===1){for(let z=0;z<6;z+=.5){const o=((z*2)%2)*.5;for(let y=0;y<10;y++){const a=gyP(0,y+o,z),b=gyP(0,Math.min(10,y+o+1),z);pxPoly(c,[a,b,[b[0],b[1]-1],[a[0],a[1]-1]],'#8f4e3a');pxF(c,a[0],a[1]-3,1,3,'#8f4e3a');const a2=gyP(y+o,0,z),b2=gyP(Math.min(10,y+o+1),0,z);pxPoly(c,[a2,b2,[b2[0],b2[1]-1],[a2[0],a2[1]-1]],'#9c5540');pxF(c,a2[0],a2[1]-3,1,3,'#9c5540')}}}
+ if(wi===2){for(let y=0;y<10;y+=.5){gyQL(c,y,y+.06,0,6,'#8a5f38');gyQR(c,y,y+.06,0,6,'#946840')}}
+ if(wi===3){for(let z=0;z<6;z+=.5){gyQL(c,0,10,z,z+.05,'#cfd6dd');gyQR(c,0,10,z,z+.05,'#cfd6dd')}for(let y=0;y<10;y+=.5){gyQL(c,y,y+.04,0,6,'#cfd6dd');gyQR(c,y,y+.04,0,6,'#cfd6dd')}}
+ if(wi===4){const R=pxRand(4);for(let i=0;i<14;i++){let y=R()*10,z=R()*6;for(let k=0;k<12;k++){const p=gyP(0,y,z);pxF(c,p[0],p[1],1,1,'#c9c3ba');const q=gyP(y,0,z);pxF(c,q[0],q[1],1,1,'#d3cec6');y+=.12;z+=(R()-.5)*.3}}}
+ if(wi===5){for(let y=2.5;y<10;y+=2.5){gyQL(c,y,y+.06,0,6,'#2b2f38');gyQR(c,y,y+.06,0,6,'#2b2f38')}gyQL(c,0,10,3,3.06,'#2b2f38');gyQR(c,0,10,3,3.06,'#2b2f38')}
+ if(wi===6){for(let y=0;y<=10;y+=2){gyQL(c,y,y+.12,0,6,'#8b95a1');gyQR(c,y,y+.12,0,6,'#8b95a1')}}
+ if(wi===7){[[1.5,'#38e1c8'],[4.5,'#ff4fd8']].forEach(([z,col])=>{gyQL(c,0,10,z,z+.12,col);gyQR(c,0,10,z,z+.12,col)})}
+ gyQL(c,0,10,0,1.1,'rgba(0,0,0,.12)');gyQR(c,0,10,0,1.1,'rgba(0,0,0,.1)');gyQL(c,0,10,1.1,1.25,'rgba(255,255,255,.18)');gyQR(c,0,10,1.1,1.25,'rgba(255,255,255,.18)');
+ gyBox(c,-.4,-.4,6,10.4,.4,.35,w.t,w.l,w.r);gyBox(c,-.4,0,6,.4,10,.35,w.t,w.l,w.r)}
+function gyFloorDraw(c,fi){const f=GY_FLOORS[fi]||GY_FLOORS[0];for(let i=0;i<10;i++)for(let j=0;j<10;j++)gyQF(c,i,j,i+1,j+1,(i+j)%2?f.a:f.b);
+ if(fi===1)for(let i=0;i<10;i++)for(let j=0;j<10;j++){const p=gyP(i+.5,j+.5);pxF(c,p[0],p[1],1,1,'#d4a272')}
+ if(fi===5)for(let i=0;i<10;i+=.5){gyQF(c,i,0,i+.05,10,'#5b6470');gyQF(c,0,i,10,i+.05,'#5b6470')}}
+
+// Machines, bought in order. Each has a floor spot; drawing order follows depth.
+const GY_MACH=[
+ {n:'Yoga mat',p:40,k:[3.8,5.8,1.4,2.4],d(c){gyBox(c,3.8,5.8,0,1.4,2.4,.08,'#9b6bd6','#6f47a6','#7f55b8')}},
+ {n:'Dumbbell rack',p:60,k:[4.6,.2,4.2,.9],d(c){const m=['#5a5f6e','#3f4350','#4b505e'];gyBox(c,4.6,.2,0,4.2,.9,.4,...m);gyBox(c,4.6,.2,1.2,4.2,.9,.15,...m);gyBox(c,4.65,.25,.4,.15,.8,.8,...m);gyBox(c,8.6,.25,.4,.15,.8,.8,...m);['#e63946','#f77f00','#fcbf49','#2a9d8f','#457b9d','#6d597a'].forEach((col,i)=>{const x=4.9+i*.65;gyBox(c,x,.35,.4,.45,.6,.32,col,'#2a2a2a','#383838');gyBox(c,x,.35,1.35,.45,.6,.28,col,'#2a2a2a','#383838')})}},
+ {n:'Flat bench',p:80,k:[5.6,4.4,2.8,1.1],d(c){gyBox(c,5.9,4.6,0,.2,.7,.6,'#9aa3ad','#6e7680','#808892');gyBox(c,7.9,4.6,0,.2,.7,.6,'#9aa3ad','#6e7680','#808892');gyBox(c,5.6,4.4,.6,2.8,1.1,.25,'#d64550','#9b2c35','#b8363f')}},
+ {n:'Kettlebells',p:100,k:[6.2,2.2,.9,.9],d(c){[[6.2,2.2,'#2b2d34'],[6.7,2.3,'#e63946'],[6.35,2.75,'#2b2d34']].forEach(([x,y,col])=>{gyBox(c,x,y,0,.35,.35,.35,col,'#1c1d22','#24262c');gyBox(c,x+.1,y+.1,.35,.15,.15,.2,'#555','#333','#444')})}},
+ {n:'Plant',p:130,k:[8.3,7.6,.9,.9],d(c){gyBox(c,8.3,7.6,0,.9,.9,.6,'#9c6644','#7f5539','#8c5d3f');const p=gyP(8.75,8.05,.6);[[0,-8,6,'#3f8f4f'],[-5,-5,4,'#52a862'],[5,-6,4,'#2f7a40'],[0,-12,3,'#5fb36d']].forEach(([dx,dy,r,col])=>pxDisc(c,p[0]+dx,p[1]+dy,r,col))}},
+ {n:'Pull-up bar',p:160,wall:1,k:[0,6.4,.4,3],d(c){gyBox(c,0,6.4,3.6,.45,.12,.35,'#4a4f5c','#2f333d','#3c404b');gyBox(c,0,9.1,3.6,.45,.12,.35,'#4a4f5c','#2f333d','#3c404b');gyBox(c,.3,6.4,3.8,.14,2.82,.14,'#c8cdd4','#9aa3ad','#b3bbc3')}},
+ {n:'Squat rack',p:200,k:[3.4,1.8,.3,2.1],d(c){const r=['#4a4f5c','#2f333d','#3c404b'];gyBox(c,3.4,1.8,0,.3,.3,4,...r);gyBox(c,3.4,3.6,0,.3,.3,4,...r);gyBox(c,3.4,1.8,4,.3,2.1,.25,...r);gyBox(c,3.35,2.1,1.9,.4,.12,.12,...r);gyBox(c,3.35,3.5,1.9,.4,.12,.12,...r)}},
+ {n:'Barbell and plates',p:240,k:[3.45,1.3,.2,3],d(c){gyBox(c,3.5,1.3,2.05,.15,3,.15,'#c8cdd4','#9aa3ad','#b3bbc3');gyBox(c,3.35,1.15,1.7,.45,.2,.85,'#e63946','#a12632','#c22e3c');gyBox(c,3.35,4.3,1.7,.45,.2,.85,'#e63946','#a12632','#c22e3c')}},
+ {n:'Treadmill',p:280,k:[.5,6.4,1.4,3],d(c){gyBox(c,.5,6.4,0,1.4,3,.35,'#2b2d34','#1c1d22','#24262c');gyBox(c,.5,6.4,.35,1.4,3,.08,'#3d4048','#2b2d34','#34363d');gyBox(c,.55,6.4,.35,.15,.15,1.6,'#9aa3ad','#6e7680','#808892');gyBox(c,1.75,6.4,.35,.15,.15,1.6,'#9aa3ad','#6e7680','#808892');gyBox(c,.5,6.25,1.95,1.4,.35,.35,'#e63946','#a12632','#c22e3c')}},
+ {n:'Rowing machine',p:330,k:[4.4,9,2.6,.5],d(c){gyBox(c,4.4,9,0,2.6,.5,.18,'#2b2d34','#1c1d22','#24262c');gyBox(c,4.4,8.95,.18,.55,.6,.65,'#2a9d8f','#1d6f65','#23867a');gyBox(c,5.8,9.05,.18,.45,.4,.16,'#e9c46a','#b8973f','#d1ad55')}},
+ {n:'Cable tower',p:380,k:[2.3,.2,1.5,.8],d(c){const r=['#4a4f5c','#2f333d','#3c404b'];gyBox(c,2.3,.2,0,.15,.15,3.6,...r);gyBox(c,3.65,.2,0,.15,.15,3.6,...r);gyBox(c,2.3,.2,3.6,1.5,.15,.2,...r);gyBox(c,2.7,.25,0,.7,.45,1.7,'#8b95a1','#5f6773','#717a86');gyBox(c,2.9,.3,1.7,.3,.3,1.8,'#c8cdd4','#9aa3ad','#b3bbc3')}},
+ {n:'Punching bag',p:440,k:[2.4,4.6,.7,.7],d(c){gyBox(c,2.4,4.6,0,.7,.7,.15,'#3c404b','#2f333d','#34383f');gyBox(c,2.7,4.9,.15,.1,.1,3.2,'#4a4f5c','#2f333d','#3c404b');gyBox(c,2.55,4.75,1.2,.45,.45,1.5,'#b5303b','#7f1f28','#9a2731');gyBox(c,2.55,4.75,2.65,.45,.45,.1,'#2b2d34','#1c1d22','#24262c')}},
+ {n:'Exercise bike',p:500,k:[8.8,4.2,.8,1.4],d(c){gyBox(c,8.8,4.2,0,.8,1.4,.15,'#3c404b','#2f333d','#34383f');gyBox(c,9.0,4.35,.15,.4,.4,.55,'#f77f00','#b85d00','#d66e00');gyBox(c,9.05,5.15,.15,.2,.2,1.05,'#9aa3ad','#6e7680','#808892');gyBox(c,8.95,5.05,1.2,.4,.45,.12,'#2b2d34','#1c1d22','#24262c');gyBox(c,9.05,4.35,.7,.2,.2,.9,'#9aa3ad','#6e7680','#808892');gyBox(c,8.85,4.3,1.6,.7,.15,.1,'#2b2d34','#1c1d22','#24262c')}},
+ {n:'Leg press',p:570,k:[7.2,1.6,2,1.6],d(c){gyBox(c,7.2,1.6,0,2,1.6,.3,'#3c404b','#2f333d','#34383f');gyBox(c,7.3,2.7,.3,1.8,.45,1.1,'#d64550','#9b2c35','#b8363f');gyBox(c,7.5,1.7,.3,1.4,.25,1.4,'#8b95a1','#5f6773','#717a86');gyBox(c,7.3,1.75,.9,.2,.3,.6,'#e63946','#a12632','#c22e3c');gyBox(c,9.0,1.75,.9,.2,.3,.6,'#e63946','#a12632','#c22e3c')}},
+ {n:'Mirror',p:650,wall:1,k:[4.4,0,4.6,.05],d(c){gyQR(c,4.4,9,1.9,3.5,'#6e7680');gyQR(c,4.55,8.85,2,3.4,'#cfe5f3');gyQR(c,5,6,2.2,3.3,'rgba(255,255,255,.55)')}},
+ {n:'Speaker',p:740,k:[9.1,.2,.7,.7],d(c){gyBox(c,9.1,.2,0,.7,.7,1.5,'#2b2d34','#1c1d22','#24262c');const a=gyP(9.45,.9,.5),b=gyP(9.45,.9,1.1);pxDisc(c,a[0],a[1],2,'#555b66');pxDisc(c,b[0],b[1],1,'#555b66')}},
+ {n:'Water cooler',p:840,k:[9.2,9.2,.6,.6],d(c){gyBox(c,9.2,9.2,0,.6,.6,.95,'#f1f4f7','#c9d1d9','#dde3e9');gyBox(c,9.25,9.25,.95,.5,.5,.55,'rgba(150,210,245,.85)','rgba(100,175,225,.85)','rgba(120,190,235,.85)')}},
+ {n:'Trophy cabinet',p:950,k:[.3,.2,1.8,.7],d(c){gyBox(c,.3,.2,0,1.8,.7,2.6,'#9c6644','#7f5539','#8c5d3f');pxPoly(c,[gyP(.4,.9,.2),gyP(2,.9,.2),gyP(2,.9,2.4),gyP(.4,.9,2.4)],'rgba(200,230,250,.5)');[[.7,.9,1.6],[1.2,.9,1.6],[1.7,.9,1.6],[.9,.9,.6],[1.5,.9,.6]].forEach(([x,y,z])=>{const p=gyP(x,y,z);pxF(c,p[0]-1,p[1]-3,3,2,'#f2c335');pxF(c,p[0],p[1]-1,1,1,'#c99a1a');pxF(c,p[0]-1,p[1],3,1,'#c99a1a')})}},
+ {n:'O2 altitude chamber',p:1100,k:[.3,1.2,1.8,2.6],d(c){gyBox(c,.3,1.2,0,1.8,2.6,.15,'#9aa3ad','#7b848e','#88919b');gyBox(c,.4,1.3,.15,1.6,2.4,3.4,'rgba(185,232,255,.55)','rgba(120,190,235,.6)','rgba(140,205,245,.55)');gyBox(c,.4,1.3,3.55,1.6,2.4,.25,'#cfd6dd','#9aa3ad','#b3bbc3');pxPoly(c,[gyP(2,1.5,3),gyP(2,3.5,3),gyP(2,3.5,3.2),gyP(2,1.5,3.2)],'#38e1c8');gyBox(c,.9,2.2,.15,.6,.6,.25,'#38e1c8','#1fa894','#28c4ad')}},
+ {n:'Cryo pod',p:1250,k:[.3,4.1,1.6,2],d(c){gyBox(c,.3,4.1,0,1.6,2,.2,'#cfd6dd','#9aa3ad','#b3bbc3');gyBox(c,.4,4.2,.2,1.4,1.8,2.7,'rgba(225,245,255,.75)','rgba(170,215,240,.75)','rgba(195,230,250,.75)');gyBox(c,.4,4.2,2.9,1.4,1.8,.2,'#9fe6ff','#5fb9e0','#7fcff0');for(let i=0;i<6;i++){const p=gyP(1.8,4.4+i*.25,.6+((i*7)%5)*.4);pxF(c,p[0],p[1],1,1,'#ffffff')}}},
+ {n:'VR bike',p:1450,k:[8.8,6.2,.8,1.4],d(c){gyBox(c,8.8,6.2,0,.8,1.4,.15,'#1d1b2e','#141221','#1a1828');gyBox(c,9.0,6.35,.15,.4,.4,.55,'#ff4fd8','#b8329b','#d940b8');gyBox(c,9.05,7.15,.15,.2,.2,1.05,'#38e1c8','#1fa894','#28c4ad');gyBox(c,8.95,7.05,1.2,.4,.45,.12,'#2b2d34','#1c1d22','#24262c');gyBox(c,9.05,6.35,.7,.2,.2,.9,'#38e1c8','#1fa894','#28c4ad');gyBox(c,8.9,6.3,1.6,.6,.3,.25,'#1d1b2e','#141221','#1a1828');const p=gyP(9.2,6.6,1.75);pxF(c,p[0]-2,p[1],5,1,'#ff4fd8')}},
+ {n:'Robot spotter',p:1650,k:[4.1,2.4,.6,.6],d(c){gyBox(c,4.15,2.45,0,.5,.5,.25,'#3c404b','#2f333d','#34383f');gyBox(c,4.1,2.4,.25,.6,.6,1.1,'#d6dde4','#a8b2bd','#bec7d0');gyBox(c,4.15,2.45,1.35,.5,.5,.45,'#e9eef2','#b8c2cc','#cdd5dd');const p=gyP(4.4,3,1.6);pxF(c,p[0]-2,p[1],2,1,'#38e1c8');pxF(c,p[0]+1,p[1]+1,2,1,'#38e1c8');gyBox(c,4.0,2.5,.7,.1,.1,.6,'#8b95a1','#5f6773','#717a86');gyBox(c,4.7,2.5,.7,.1,.1,.6,'#8b95a1','#5f6773','#717a86')}},
+ {n:'Hologram coach',p:1900,k:[6.6,7.2,1.4,1.4],d(c){gyQF(c,6.6,7.2,8,8.6,'rgba(56,225,200,.35)',.02);const hp=gyP(7.3,7.9);['..cc..','..cc..','.cccc.','c.cc.c','c.cc.c','..cc..','.c..c.','.c..c.'].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='c')pxF(c,hp[0]-3+i,hp[1]-14+Math.round(j*1.5),1,2,'rgba(127,245,227,.85)')}))}},
+ {n:'Anti-gravity treadmill',p:2200,k:[2.2,6.6,1.4,2.4],d(c){gyBox(c,2.2,6.6,0,1.4,2.4,.35,'#1d1b2e','#141221','#1a1828');gyQF(c,2.3,6.7,3.5,8.9,'#38e1c8',.36);gyBox(c,2.25,6.65,.36,1.3,2.3,1.7,'rgba(160,240,255,.3)','rgba(110,200,240,.35)','rgba(130,215,245,.32)')}}];
+const GY_LIFT=['....hhhh....','...hhhhhh...','...ssssss...','...sesses...','...ssssss...','....ssss....','..SSSSSSSS..','.SSSSSSSSSS.','SSSsSSSSsSSS','SS.sSSSSs.SS','SS..SSSS..SS','ss..ssss..ss','dd..bbbb..dd','....bbbb....','...bb..bb...','...ss..ss...','...ss..ss...','..kkk..kkk..'];
+// Locations need this many machines before you can move there.
+const gyLocNeed=i=>Math.min(GY_MACH.length,i*2);
+function gyRoom(cv,g){const c=cv.getContext('2d');c.clearRect(0,0,GY_W,GY_H);const L=GY_LOC[g.loc||0]||GY_LOC[0];L.bg(c);
+ pxPoly(c,[gyP(0,10,0),gyP(10,10,0),gyP(10,10,-1.4),gyP(0,10,-1.4)],L.slab[0]);pxPoly(c,[gyP(10,0,0),gyP(10,10,0),gyP(10,10,-1.4),gyP(10,0,-1.4)],L.slab[1]);
+ pxPoly(c,[gyP(0,10,-1.4),gyP(10,10,-1.4),[120,GY_H],[92,GY_H]],L.slab[0]);pxPoly(c,[gyP(10,0,-1.4),gyP(10,10,-1.4),[120,GY_H],[148,GY_H]],L.slab[1]);
+ gyFloorDraw(c,g.f||0);gyWallDraw(c,g.w||0);
+ gyQL(c,2.6,6,2.4,5,'#6e5a46');gyQL(c,2.8,5.8,2.6,4.8,'#9fd3f2');gyQL(c,2.8,5.8,3.8,4.8,'#b9e0f6');gyQL(c,4.25,4.35,2.6,4.8,'#6e5a46');
+ gyQR(c,4.2,7.8,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(4.6,0,4.85);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*2,s0[1]+k+j,2,1,'#ffd166')}}));ci+=4});
+ const own=GY_MACH.slice(0,g.m||0),items=own.filter(m=>m.wall).map(m=>({z:-1,m})).concat(own.filter(m=>!m.wall).map(m=>({z:m.k[0]+m.k[2]/2+m.k[1]+m.k[3]/2,m})));
+ items.push({z:5.9+7.0,lift:1});items.sort((a,b)=>a.z-b.z).forEach(it=>{if(it.lift){const p=gyP(5.9,7);pxF(c,p[0]-5,p[1],11,1,'rgba(0,0,0,.25)');pxSprite(c,p[0]-6,p[1]-18,GY_LIFT,{h:'#3b2618',s:'#e8b48a',S:'#d89a6c',e:'#2b1d14',b:'#264653',k:'#1d1d1d',d:'#555b66'})}else it.m.d(c)})}
+
+/* ---------- Gym: state, coins and screens ---------- */
+const gyG=()=>{if(!S.gy||typeof S.gy!=='object')S.gy={m:0,w:0,f:0,loc:0,sp:0};return S.gy};
+const GY_VOL=[[500,'a grand piano'],[1500,'a car'],[6000,'an elephant'],[12000,'a school bus'],[40000,'a loaded lorry'],[150000,'a blue whale'],[400000,'a Boeing 747'],[2000000,'a space shuttle at launch'],[7300000,'the Eiffel Tower'],[52000000,'the Titanic']];
+function gyVolStep(v){let i=0;while(i<GY_VOL.length&&v>=GY_VOL[i][0])i++;if(i<GY_VOL.length)return{done:i,prev:i?GY_VOL[i-1]:null,next:GY_VOL[i]};const last=GY_VOL[GY_VOL.length-1],k=Math.floor(v/last[0])+1;return{done:i+k-2,prev:[last[0]*(k-1),(k-1)+'× '+last[1]],next:[last[0]*k,k+'× '+last[1]]}}
+const gyMedal=n=>n>=15?['Diamond'+(n>=20?' '+'★'.repeat(Math.min(10,Math.floor((n-15)/5))):''),'#5fd4f4']:n>=10?['Platinum','#b8c4d6']:n>=6?['Gold','#e0a106']:n>=3?['Silver','#9aa4b2']:n>=1?['Bronze','#b8733a']:['',''];
+function gyToast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);z-index:60;background:#1f2433;color:#ffd166;font:600 14px var(--mono,monospace);padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw;text-align:center';document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
+// A set earns coins only if you rested the full rest time of the set before it. The first set always counts.
+function gyValid(a){const all=[];(a.ex||[]).forEach(e=>(e.s||[]).forEach(s=>{if(s.d)all.push({t:s.t||0,rest:+e.rest||90})}));all.sort((p,q)=>p.t-q.t);let v=0;all.forEach((s,i)=>{if(!i||!s.t||!all[i-1].t||(s.t-all[i-1].t)/1e3>=all[i-1].rest-3)v++});return{v,n:all.length}}
+function gyAfterFinish(a,b4){const l=S.log[S.log.length-1];if(!l)return;GY_ST=null;const af=gyStats(),{v,n}=gyValid(a);
+ const prs=(l.ex||[]).filter(e=>af.ex[e.n]&&af.ex[e.n].prs>((b4.ex[e.n]||{}).prs||0)).map(e=>[e.n,af.ex[e.n].w,af.ex[e.n].r]);
+ const ups=GY_MUS.map(m=>[m,b4.mus[m].l,af.mus[m].l]).filter(x=>x[2]>x[1]),lv=ups.reduce((s,x)=>s+(x[1]?x[2]-x[1]:0),0);
+ l.co=v*10+prs.length*30+Math.min(lv,20)*5;l.vs=v;GY_ST=null;const st=gyStats(),di=S.log.length-1,drop=gyDrop(l,di),dup=st.col[drop]>1;
+ S.gwin={co:l.co,v,n,prs,ups,lv,drop,dup,at:Date.now()};chime([523,659,784,1047])}
+function gyPRcheck(n,w,r){const a=S.active;if(!a)return;a.prt=a.prt||{};if(a.prt[n])return;const st=gyStats(),x=st.ex[n],sd=gyStd(n),v=gyE1(sd,w,r,st.bw);if(x&&x.b&&v>x.b*1.0001){a.prt[n]=1;gyToast('New record: '+n+' · '+(num(w)?num(w)+' kg × ':'')+r);chime([659,784,1047,1319]);try{confetti(true)}catch(e){}}}
+function gyFlowCoins(R){if(!R||!R.steps)return 0;const sk=R.sk||{};return Math.round(R.steps.reduce((a,s,i)=>a+(sk[i]?0:s[1]),0)/60*2)}
+function gySetTag(n,list){const L=String(S.cfg.tpl||'').split('\n').map(l=>{if(!l.trim()||l.trim()[0]==='#')return l;const f=l.split('|');if(f[0].trim().toLowerCase()!==n.toLowerCase())return l;while(f.length<4)f.push(['','3','8-12','90'][f.length]);f[4]=list.join(' ');return f.join('|')});S.cfg.tpl=L.join('\n');GY_TM=null;GY_ST=null}
+function gyExEditor(names){const open=S.gme||'';return names.map(n=>{const m=gyMus(n),tag=!!gyTagMap()[n.toLowerCase()],sd=gyStd(n);
+ return`<div style="border-bottom:1px solid var(--hl);padding:8px 0"><button data-a=gymed data-n="${esc(n)}" style="all:unset;display:flex;width:100%;align-items:center;gap:8px;cursor:pointer"><b style="font-weight:500;flex:1">${esc(n)}</b><small style="margin:0">${m.length?m.map(k=>GY_MN[k]).join(', '):'no muscles yet'}${tag?'':' · auto'}</small>${ic('pencil',14)}</button>${open===n?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${GY_MUS.map(k=>`<button class=chip data-a=gymus data-n="${esc(n)}" data-v=${k} style="margin:0;${m.includes(k)?'background:var(--g);color:#fff;border-color:var(--g)':''}">${GY_MN[k]}</button>`).join('')}</div><small style="display:block;margin-top:6px">The first muscle you pick counts fully. The others count as helpers. ${sd&&sd[1]?'Strength standard: '+sd[4]+'.':'No strength standard for this exercise, so it adds sets and coins but no level.'}</small>`:''}</div>`}).join('')}
+const gyTplNames=()=>{const o=[];Object.values(tpls()).forEach(a=>a.forEach(e=>{if(!o.includes(e.n))o.push(e.n)}));return o};
+
+function gyWinCard(){const w=S.gwin;if(!w)return'';if(!w.shown){w.shown=1;setTimeout(()=>{try{confetti(true)}catch(e){}},200)}const col=GY_COL[w.drop],rr=GY_RAR[col[1]];
+ return`<div class=card style="background:#1f2433;color:#e8eef7;border:0"><div style="display:flex;align-items:center;gap:10px"><span style="display:flex;color:#ffd166">${ic('award',26)}</span><b style="font-size:17px;flex:1">Workout done · +${w.co} coins</b><button data-a=gywinx aria-label="Close" style="all:unset;cursor:pointer;color:#9fb3cf">✕</button></div>
+ <small style="color:#c9d4e3;display:block;margin-top:6px">${w.v} of ${w.n} sets counted with full rest (${w.v*10} coins)${w.prs.length?` · ${w.prs.length} PR${w.prs.length>1?'s':''} (+${w.prs.length*30})`:''}${w.lv?` · ${w.lv} level${w.lv>1?'s':''} up (+${Math.min(w.lv,20)*5})`:''}</small>
+ ${w.prs.length?`<div style="margin-top:8px">${w.prs.map(([n,wt,r])=>`<div style="font:500 14px var(--mono);color:#ffd166">New record · ${esc(n)} ${num(wt)?num(wt)+' kg × ':''}${r}</div>`).join('')}</div>`:''}
+ ${w.ups.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${w.ups.map(([m,a,b])=>`<span style="font:500 12px var(--mono);background:#2c3447;border-radius:6px;padding:3px 7px">${GY_MN[m]} ${a||'-'} → ${b}</span>`).join('')}</div>`:''}
+ <div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #2c3447"><img src="${gyColIcon(w.drop,1)}" width=32 height=32 style="image-rendering:pixelated;background:#2c3447;border-radius:6px;padding:2px"><small style="color:#c9d4e3;margin:0">Found: <b style="color:${rr[1]}">${col[0]}</b> · ${rr[0]}${w.dup?' · double, +15 coins':''}</small></div>
+ ${location.hash.startsWith('#/gym')?'':`<a class=btn href="#/gym" style="margin-top:10px;background:#2c3447;color:#fff;border:0">${ic('dumbbell',16)} Open your gym</a>`}</div>`}
+function gyTrainCard(){const st=gyStats(),g=gyG(),L=GY_LOC[g.loc||0];return gyWinCard()+`<a href="#/gym" class=card style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--t)"><canvas id=gyt width=240 height=176 style="width:96px;height:70px;image-rendering:pixelated;border-radius:8px;flex:none"></canvas><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">Your gym · ${L.n}</b><small style="margin:0">Body level ${st.body} · ${r0(st.coins)} coins · ${g.m||0}/${GY_MACH.length} machines</small></span>${ic('chev',18)}</a>`}
+
+function gyShop(st,g){const row=(lbl,name,price,kind,ok,why)=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--hl)"><span style="flex:1;min-width:0"><small style="margin:0">${lbl}</small><b style="font-weight:500;display:block">${name}</b>${why?`<small style="margin:0">${why}</small>`:''}</span>${price==null?`<small style="margin:0">All done</small>`:`<button class="btn ${ok?'pri':''}" data-a=gybuy data-v=${kind} ${ok?'':'disabled'} style="margin:0;white-space:nowrap">${ic('coin',14)} ${r0(price)}</button>`}</div>`;
+ const m=GY_MACH[g.m||0],w=GY_WALLS[(g.w||0)+1],f=GY_FLOORS[(g.f||0)+1],li=(g.loc||0)+1,l=GY_LOC[li],need=l?gyLocNeed(li):0;
+ return`<div class=card style="padding:6px 14px">${row('Next machine',m?m.n:'Every machine',m?m.p:null,'m',m&&st.coins>=m.p)}${row('Walls',w?GY_WALLS[g.w||0].n+' → '+w.n:GY_WALLS[g.w||0].n,w?w.p:null,'w',w&&st.coins>=w.p)}${row('Floor',f?GY_FLOORS[g.f||0].n+' → '+f.n:GY_FLOORS[g.f||0].n,f?f.p:null,'f',f&&st.coins>=f.p)}${row('Move the gym',l?'To '+l.n:'You reached deep space',l?l.p:null,'loc',l&&st.coins>=l.p&&(g.m||0)>=need,l&&(g.m||0)<need?`Needs ${need} machines (you have ${g.m||0})`:'')}</div>`}
+function gyMusDetail(st,k){const m=st.mus[k],x=m.ex;if(!x)return`<b style="font-weight:500">${GY_MN[k]}</b><small style="display:block">${m.any?'You train this, but none of its exercises has a strength standard yet.':'None of your workouts trains this yet. Add it to an exercise below.'}</small>`;
+ const nx=GY_RANK[Math.min(5,m.r+1)],trend=(()=>{const h=x.h.filter(p=>p[0]>=addD(D(),-30));if(h.length<2)return'';const d=(h[h.length-1][1]/h[0][1]-1)*100;return` · ${d>=0?'+':''}${d.toFixed(0)}% in 30 days`})();const sh=gyShade(m.r,m.f);
+ return`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-weight:500;font-size:17px">${GY_MN[k]}</b><span style="font:500 13px var(--mono)">level ${m.l} · ${GY_RANK[m.r]}</span></div><div class=bar style="height:8px;margin:6px 0"><i style="width:${Math.round((m.r>=5?m.f:m.f)*100)}%;background:rgb(${sh})"></i></div>
+ <small style="display:block;margin:0">Best: ${esc(x.n)} ${num(x.w)?num(x.w)+' kg × ':''}${x.r} (${x.d})${trend}</small><small style="display:block;margin:0">Next level: ${gyNextTxt(x)}</small>${m.r<5?`<small style="display:block;margin:0">${nx} at level ${(m.r+1)*30+1}</small>`:''}<small style="display:block;margin:0">This week: ${Math.round(st.wk[k])} sets</small>`}
+function vGym(){const st=gyStats(),g=gyG(),sel=S.gsel||'',L=GY_LOC[g.loc||0],vw=S.gvw||'s';setTimeout(gyPaint,0);
+ const vs=gyVolStep(st.vol),pct=vs.prev?Math.round((st.vol-vs.prev[0])/(vs.next[0]-vs.prev[0])*100):Math.round(st.vol/vs.next[0]*100);
+ const exs=Object.values(st.ex).sort((a,b)=>b.lv.l-a.lv.l);
+ const musRows=GY_MUS.map(k=>[k,st.mus[k]]).sort((a,b)=>b[1].l-a[1].l).map(([k,m])=>{const sh=m.l?gyShade(m.r,m.f):[210,214,220];return`<button data-a=gysel data-v=${k} style="all:unset;display:flex;width:100%;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hl);cursor:pointer;${sel===k?'font-weight:600':''}"><i style="width:12px;height:12px;border-radius:3px;background:rgb(${sh});flex:none"></i><span style="flex:1">${GY_MN[k]}</span><small style="margin:0;font-family:var(--mono)">${vw==='w'?Math.round(st.wk[k])+' sets':m.l?'lv '+m.l+' · '+GY_RANK[m.r]:'-'}</small></button>`}).join('');
+ const own=Object.keys(st.col).length;
+ return`<a href="#/train">‹ Train</a><h1>Gym</h1>`+gyWinCard()
+ +`<div class=card style="padding:10px"><div style="display:flex;justify-content:space-between;font:500 13px var(--mono);color:var(--t2);margin-bottom:6px"><span>${L.n} · ${(g.loc||0)+1} of ${GY_LOC.length}</span><span style="display:flex;align-items:center;gap:4px">${ic('coin',14)} ${r0(st.coins)}</span></div><canvas id=gyr width=${GY_W} height=${GY_H} style="width:100%;image-rendering:pixelated;border-radius:8px;display:block"></canvas></div>`
+ +gyShop(st,g)
+ +secH('user','Your body',`<small style="margin:0">body level ${st.body}</small>`)
+ +`<div class=card style="padding:10px">${seg([['s','Strength'],['w','This week']],vw,'gyvw')}<canvas id=gyb width=225 height=250 style="width:100%;display:block;cursor:pointer;margin-top:6px;image-rendering:pixelated"></canvas>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${vw==='w'?['0 sets','1-4','5-9','10+'].map((t,i)=>`<small style="margin:0;display:flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:2px;background:${['#e3e6ea','#cfeedd','#6fcf97','#1f9d55'][i]}"></i>${t}</small>`).join(''):GY_RANK.map((r,i)=>`<small style="margin:0;display:flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:2px;background:${GY_RC[i][1]}"></i>${r}</small>`).join('')}</div>
+  <div style="background:var(--c2);border-radius:10px;padding:10px 12px;margin-top:10px">${sel?gyMusDetail(st,sel):`<small style="margin:0">Tap a muscle to see its level, best lift and what you need for the next level. One more rep at the same weight is usually 2 to 3 levels.</small>`}</div>
+  <div style="margin-top:8px">${musRows}</div></div>`
+ +fold('Records',exs.length+' exercises',exs.length?exs.map(x=>{const md=gyMedal(x.prs);return`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hl)"><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">${esc(x.n)}</b><small style="margin:0">${num(x.w)?num(x.w)+' kg × ':''}${x.r} · ${x.d}${x.sd?' · lv '+x.lv.l+' '+GY_RANK[x.lv.r]:''}</small></span>${md[0]?`<small style="margin:0;color:${md[1]};font-weight:600;white-space:nowrap">${md[0]} · ${x.prs} PR${x.prs>1?'s':''}</small>`:''}</div>`}).join(''):'<small>No workouts yet.</small>')
+ +fold('Trophies and items',`${vs.done} trophies · ${own}/${GY_COL.length} items`,`<small style="margin:0">Lifted in total</small><div style="font:500 20px var(--mono)">${r0(st.vol)} kg</div><div class=bar style="height:8px;margin:6px 0"><i style="width:${pct}%;background:#e0a106"></i></div><small style="margin:0">Next trophy: ${vs.next[1]} (${r0(vs.next[0])} kg)</small>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${GY_VOL.slice(0,Math.min(vs.done,GY_VOL.length)).map(v=>`<span class=chip style="margin:0">${ic('award',12)} ${v[1]}</span>`).join('')}</div>
+  <small style="margin:0">Items you find after workouts</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:6px">${GY_COL.map((x,i)=>{const n=st.col[i]||0;return`<div style="text-align:center"><img src="${gyColIcon(i,n>0)}" width=40 height=40 style="image-rendering:pixelated;background:var(--c2);border-radius:8px;padding:3px;${n?`box-shadow:inset 0 0 0 2px ${GY_RAR[x[1]][1]}`:''}"><small style="display:block;margin:2px 0 0;font-size:10px;line-height:1.2">${n?x[0]+(n>1?' ×'+n:''):'?'}</small></div>`}).join('')}</div>`)
+ +fold('Exercises and muscles','pick what each exercise trains',`<small>Tap an exercise to pick its muscles. This changes it in all your templates.</small>`+gyExEditor(gyTplNames()))
+ +fold('How it works','coins, levels and standards',`<div style="font-size:14px;color:var(--t2);line-height:1.6"><b>Levels.</b> Each muscle takes its best estimated 1-rep max from the exercises that train it, compared with Strength Level standards for men at your bodyweight (${st.bw} kg, from the Body page). Every rank (Beginner, Novice, Intermediate, Advanced, Elite) has 30 levels, each about 1 to 2% stronger. Helper muscles count 8 levels lower.<br><b>Coins.</b> 10 per set, but only if you waited the full rest time before it. Skipping sets or exercises is fine, you just earn less. +30 per PR, +5 per level up (at most 100 per workout), 2 per minute of a timed workout you did not skip. Workouts from before the game gave 5 per set once.<br><b>Gym.</b> Buy machines in order. Moving to a new location needs enough machines. Walls and floors upgrade separately.</div>`)}
+function gyPaint(){const g=gyG(),r=$('#gyr');if(r)gyRoom(r,g);const t=$('#gyt');if(t)gyRoom(t,g);const b=$('#gyb');if(b){const st=gyStats();if((S.gvw||'s')==='w'){gyBodyWeek(b,st,S.gsel||'')}else gyBodyDraw(b,st,S.gsel||'')}}
+function gyBodyWeek(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const n=st.wk[m];return n>=10?[31,157,85]:n>=5?[111,207,151]:n>0?[207,238,221]:[227,230,234]}),sel)}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='gyb'){const k=gyBodyHit(e.target,e);S.gsel=k&&k!==S.gsel?k:'';save();go()}});
+function gyBuy(kind){const st=gyStats(),g=gyG();let p=null;
+ if(kind==='m'){const m=GY_MACH[g.m||0];if(!m||st.coins<m.p)return false;p=m.p;g.m=(g.m||0)+1}
+ else if(kind==='w'){const w=GY_WALLS[(g.w||0)+1];if(!w||st.coins<w.p)return false;p=w.p;g.w=(g.w||0)+1}
+ else if(kind==='f'){const f=GY_FLOORS[(g.f||0)+1];if(!f||st.coins<f.p)return false;p=f.p;g.f=(g.f||0)+1}
+ else if(kind==='loc'){const i=(g.loc||0)+1,l=GY_LOC[i];if(!l||st.coins<l.p||(g.m||0)<gyLocNeed(i))return false;p=l.p;g.loc=i}
+ g.sp=(g.sp||0)+p;GY_ST=null;chime([523,659,784,1047]);if(kind==='loc')setTimeout(()=>{try{confetti(true)}catch(e){}},150)}
+
+/* ---------- Trek: steps walk real trails ---------- */
+// [name, country, km, scene, landmark, souvenir, stages]. Scenes pick the scenery; landmarks appear near the finish.
+const TK_TR=[
+ ['Grand Canyon rim to rim','USA',38,'canyon','arch','Canyon pebble',['North Kaibab trailhead','Cottonwood Camp','Phantom Ranch','Havasupai Gardens','Bright Angel trailhead']],
+ ['Inca Trail','Peru',43,'andes','ruins','Alpaca wool hat',['Km 82','Wayllabamba',"Dead Woman's Pass",'Runkurakay','Wiñay Wayna','Sun Gate','Machu Picchu']],
+ ['Milford Track','New Zealand',53,'fjord','falls','Fern pendant',['Glade Wharf','Clinton Hut','Mintaro Hut','Mackinnon Pass','Dumpling Hut','Sutherland Falls','Sandfly Point']],
+ ['Laugavegur','Iceland',55,'volcanic','hut','Lava stone',['Landmannalaugar','Hrafntinnusker','Álftavatn','Emstrur','Þórsmörk']],
+ ['Overland Track','Tasmania',65,'alpine','hut','Wombat badge',['Cradle Mountain','Waterfall Valley','Lake Windermere','Pelion','Kia Ora','Windy Ridge','Lake St Clair']],
+ ['Kumano Kodo','Japan',70,'forest','torii','Pilgrim stamp book',['Takijiri-oji','Takahara','Chikatsuyu','Hongu Taisha','Koguchi','Nachi Taisha']],
+ ['Great Ocean Walk','Australia',104,'coast','stacks','Twelve Apostles shell',['Apollo Bay','Elliot Ridge','Blanket Bay','Cape Otway','Aire River','Johanna Beach',"Ryan's Den",'Twelve Apostles']],
+ ['Everest Base Camp','Nepal',130,'himalaya','flags','Prayer flags',['Lukla','Phakding','Namche Bazaar','Tengboche','Dingboche','Lobuche','Gorak Shep','Everest Base Camp']],
+ ["Hadrian's Wall Path",'England',135,'hills','wall','Roman coin',['Wallsend','Newcastle','Heddon-on-the-Wall','Chollerford','Housesteads','Once Brewed','Carlisle','Bowness-on-Solway']],
+ ['West Highland Way','Scotland',154,'loch','castle','Tartan scarf',['Milngavie','Drymen','Rowardennan','Inversnaid','Tyndrum','Kingshouse','Kinlochleven','Fort William']],
+ ['Tour du Mont Blanc','France, Italy, Switzerland',170,'alpine','hut','Alpine cowbell',['Les Houches','Les Contamines','Col de la Seigne','Courmayeur','Grand Col Ferret','Champex','Trient','Chamonix']],
+ ['GR20','Corsica',180,'mediterranean','hut','Corsican knife',['Calenzana','Ortu di u Piobbu','Haut Asco','Vizzavona','Col de Bavella','Conca']],
+ ['Annapurna Circuit','Nepal',210,'himalaya','flags','Singing bowl',['Besisahar','Chame','Manang','Thorong La','Muktinath','Jomsom','Tatopani']],
+ ['Larapinta Trail','Australia',223,'outback','gum','Ghost gum leaf',['Alice Springs','Simpsons Gap','Standley Chasm','Ellery Creek','Ormiston Gorge','Mount Sonder']],
+ ["Fishermen's Trail",'Portugal',226,'coast','lighthouse','Sardine tin',['São Torpes','Porto Covo','Vila Nova de Milfontes','Almograve','Zambujeira do Mar','Odeceixe','Aljezur','Sagres']],
+ ['Camino Portugués','Portugal, Spain',260,'country','church','Scallop shell',['Porto','Barcelos','Ponte de Lima','Valença','Tui','Pontevedra','Caldas de Reis','Santiago de Compostela']],
+ ['John Muir Trail','USA',340,'sierra','granite','Granite pebble',['Yosemite Valley','Tuolumne Meadows',"Red's Meadow",'Muir Trail Ranch','Muir Pass','Forester Pass','Mount Whitney']],
+ ['Kungsleden','Sweden',440,'tundra','hut','Reindeer bell',['Abisko','Alesjaure','Tjäktja Pass','Sälka','Kebnekaise','Saltoluokta','Kvikkjokk','Ammarnäs','Hemavan']],
+ ['Pieterpad','Netherlands',492,'polder','windmill','Pieterpad pin',['Pieterburen','Groningen','Rolde','Coevorden','Hardenberg','Ommen','Holten','Vorden','Millingen','Nijmegen','Venlo','Sint-Pietersberg']],
+ ['Lycian Way','Turkey',540,'mediterranean','ruins','Evil eye charm',['Ovacık','Ölüdeniz','Kabak','Patara','Kalkan','Kaş','Üçağız','Demre','Olympos','Geyikbayırı']],
+ ['Australian Alps Walking Track','Australia',655,'alpine','gum','Snow gum carving',['Walhalla','Mount Baw Baw','Mount Hotham','Falls Creek','Mount Kosciuszko','Tharwa']],
+ ['Camino Francés','France, Spain',790,'country','church',"Pilgrim's staff",['Saint-Jean-Pied-de-Port','Pamplona','Logroño','Burgos','Castrojeriz','León','Astorga','Sarria','Santiago de Compostela']],
+ ['Camino del Norte','Spain',820,'coast','church','Basque beret',['Irun','San Sebastián','Bilbao','Santander','Gijón','Ribadeo','Arzúa','Santiago de Compostela']],
+ ['Bibbulmun Track','Australia',1000,'forest','gum','Waugal badge',['Kalamunda','Dwellingup','Collie','Balingup','Pemberton','Walpole','Denmark','Albany']],
+ ['Great Himalaya Trail','Nepal',1700,'himalaya','flags','Yak bell',['Kanchenjunga','Makalu','Everest region','Langtang','Manaslu','Dolpo','Humla']],
+ ['Via Alpina red trail','Alps',2650,'alpine','hut','Edelweiss',['Trieste','Julian Alps','Grossglockner','Zugspitze','Liechtenstein','Eiger','Matterhorn','Mont Blanc','Monaco']],
+ ['Te Araroa','New Zealand',3000,'fjord','hut','Pounamu stone',['Cape Reinga','Auckland','Tongariro','Wellington','Nelson',"Arthur's Pass",'Queenstown','Bluff']],
+ ['Appalachian Trail','USA',3500,'forest','hut','Katahdin patch',['Springer Mountain','Great Smoky Mountains','Shenandoah',"Harpers Ferry",'Delaware Water Gap','Green Mountains','White Mountains','Mount Katahdin']],
+ ['Pacific Crest Trail','USA',4270,'sierra','granite','Trail-name patch',['Campo','Mount San Jacinto','Kennedy Meadows','Yosemite','Lake Tahoe','Crater Lake','Mount Rainier','Manning Park']],
+ ['Continental Divide Trail','USA',5000,'canyon','arch','Triple Crown buckle',['Crazy Cook','Gila Wilderness','San Juan Mountains','Great Divide Basin','Yellowstone','Glacier National Park','Waterton Lake']]];
+// After every trail: the World Walk, an endless loop of real city-to-city legs.
+const TK_WORLD=[['Melbourne','coast',0],['Sydney','coast',880],['Brisbane','coast',920],['Darwin','outback',3400],['Bali','mediterranean',2700],['Singapore','forest',1700],['Bangkok','forest',1450],['Kathmandu','himalaya',3100],['Delhi','country',820],['Istanbul','mediterranean',4500],['Athens','mediterranean',1100],['Rome','country',1050],['Amsterdam','polder',1650],['London','hills',360],['Reykjavik','volcanic',1900],['New York','hills',4200],['Mexico City','canyon',3350],['Lima','andes',4200],['Cape Town','coast',9500],['Melbourne','coast',10300]];
+const TK_SCENE={
+ canyon:{sky:['#f2a96b','#f5bb85','#f6cc9f','#f4dcbc'],far:'#c96f45',far2:'#d98a5a',mid:'#b4552f',near:'#d9a46a',path:'#c9935a',snow:null},
+ andes:{sky:['#9cc7e6','#b2d4ec','#c8e0f1','#dcecf6'],far:'#9aa6c4',mid:'#4f8a5b',near:'#5d9b4f',path:'#b08a5a',snow:1},
+ fjord:{sky:['#8fb3cf','#a6c3da','#bed3e4','#d4e2ec'],far:'#5f7f73',mid:'#3f6b52',near:'#4f8a5b',path:'#9c7a52',snow:1,water:'#3d7aa8'},
+ volcanic:{sky:['#a9b8c8','#bcc8d4','#cfd8e0','#e0e6eb'],far:'#5a5a62',mid:'#7a6a8a',near:'#6f8a5a',path:'#4a4a50',snow:1},
+ alpine:{sky:['#5aa9e6','#73b6ec','#8ec4f0','#a8d2f4'],far:'#8a9bb8',mid:'#5f8f5a',near:'#6aa35a',path:'#b59a72',snow:1},
+ forest:{sky:['#a8cfe8','#bcdaee','#d0e5f3','#e2eff7'],far:'#6f9a7a',mid:'#3f7a4c',near:'#4f8a4f',path:'#8a6a48',trees:1},
+ coast:{sky:['#6ab8ea','#84c4ee','#9ed0f1','#b8dcf5'],far:'#c9a46b',mid:'#d4b07a',near:'#7fae5a',path:'#d9c39a',sea:'#2c8fc9'},
+ himalaya:{sky:['#3f86d6','#5a98dd','#77ace5','#94c0ec'],far:'#b8c4dc',mid:'#7d8aa3',near:'#8a8a6a',path:'#a89a7a',snow:2},
+ hills:{sky:['#a3bcd4','#b6cade','#c9d8e7','#dce5ef'],far:'#7f9a72',mid:'#6a8f5a',near:'#7aa865',path:'#b0a07a'},
+ loch:{sky:['#8fa7bf','#a3b8cc','#b8c9d8','#ced9e3'],far:'#7d8aa3',mid:'#5b6a5e',near:'#6d4f7a',path:'#9a8a6a',water:'#6f8fae',heather:1},
+ mediterranean:{sky:['#4fa8e8','#6bb6ec','#88c4f0','#a6d2f4'],far:'#a8a28a',mid:'#8a9a5a',near:'#b0a26a',path:'#d9c39a',sea:'#1f7fbf'},
+ outback:{sky:['#5ab0ea','#78bdee','#96cbf1','#b4d9f5'],far:'#c0603a',mid:'#d4783f',near:'#d99a5a',path:'#e0b07a'},
+ country:{sky:['#7aa6d6','#9fbde0','#c4d4e6','#f2d6a8'],far:'#c6a46b',mid:'#b8a060',near:'#e8b84a',path:'#c9a272'},
+ sierra:{sky:['#5aa9e6','#73b6ec','#8ec4f0','#a8d2f4'],far:'#b8b8c0',mid:'#8a8f98',near:'#6a8f5a',path:'#c0b090',snow:1,trees:1},
+ tundra:{sky:['#9ab4cc','#afc4d8','#c4d4e3','#d9e3ee'],far:'#8a96a8',mid:'#9a8a6a',near:'#a89a6a',path:'#8a7a5a',snow:1},
+ polder:{sky:['#8fb8e0','#a6c6e6','#bdd5ed','#d4e3f3'],far:'#7fa86a',mid:'#6f9a5a',near:'#7fb06a',path:'#b0a07a',water:'#5f93c4',mill:1}};
+const tkStride=()=>{const s=+((S.trk||{}).st)||0.75;return s>.3&&s<1.3?s:0.75};
+function tkState(){if(!S.trk||typeof S.trk!=='object')S.trk={d0:D(),st:0.75,seen:0};return S.trk}
+const tkKm=ds=>(S.steps[ds]||0)*tkStride()/1000;
+// Where you are: total km since you started, then trail by trail, then World Walk laps.
+function tkPos(){const t=tkState(),today=D();let km=0;for(let d=t.d0;d<=today;d=addD(d,1))km+=tkKm(d);
+ let rem=km,i=0;while(i<TK_TR.length&&rem>=TK_TR[i][2]){rem-=TK_TR[i][2];i++}
+ if(i<TK_TR.length){const tr=TK_TR[i],n=tr[6].length,seg=tr[2]/(n-1),reached=Math.min(n-1,Math.floor(rem/seg+1e-9));return{km,i,tr,rem,len:tr[2],n,reached,next:reached<n-1?tr[6][reached+1]:null,toNext:reached<n-1?(reached+1)*seg-rem:0,world:false}}
+ const W=TK_WORLD,loopKm=W.reduce((a,x)=>a+x[2],0);let wr=rem,lap=Math.floor(wr/loopKm)+1;wr%=loopKm;let j=1;while(j<W.length&&wr>=W[j][2]){wr-=W[j][2];j++}
+ return{km,i,world:true,lap,leg:j,from:W[j-1][0],to:W[j][0],rem:wr,len:W[j][2],scene:W[j][1],toNext:W[j][2]-wr}}
+function tkPostcards(p){const o=[];TK_TR.forEach((tr,i)=>{if(i<p.i)tr[6].forEach((s,k)=>o.push([i,k]));else if(i===p.i&&!p.world)for(let k=0;k<=p.reached;k++)o.push([i,k])});return o}
+function tkLevel(km){let l=1,need=5;while(km>=need){l++;need+=5*l}return{l,need,prev:need-5*l}}
+function tkStreak(){const tg=+S.cfg.stepsT||10000;let n=0,d=D();if((S.steps[d]||0)<tg)d=addD(d,-1);while((S.steps[d]||0)>=tg){n++;d=addD(d,-1)}return n}
+const TK_MS=[[42.2,'a marathon'],[100,'100 km'],[300,'the length of the Netherlands'],[430,'Amsterdam to Paris'],[1000,'1,000 km'],[1650,'Amsterdam to Rome'],[3940,'across Australia'],[12742,'the width of the Earth'],[16500,'Amsterdam to Melbourne'],[40075,'around the Earth'],[384400,'to the Moon']];
+
+// Scene: a 2D side view of the trail, with the hiker walking in the middle.
+const tkSh=(hex,f)=>{if(hex[0]!=='#')return hex;const n=parseInt(hex.slice(1),16),m=v=>Math.max(0,Math.min(255,Math.round(f>0?v+(255-v)*f:v*(1+f))));return`rgb(${m(n>>16)},${m(n>>8&255)},${m(n&255)})`};
+function pxMtn(c,W,H,pk,col,snowY){const L=tkSh(col,.12),Dk=tkSh(col,-.16);for(let x=0;x<W;x++){let y=H,j=0;pk.forEach((p,i)=>{const v=Math.round(p[1]+Math.abs(x-p[0])*p[2]);if(v<y){y=v;j=i}});const left=x<pk[j][0];pxF(c,x,y,1,H-y,left?L:Dk);pxF(c,x,y,1,1,left?tkSh(col,.3):Dk);if(snowY!=null&&y<snowY){const d=Math.min(7,snowY-y);pxF(c,x,y,1,d,left?'#f6f9fc':'#d6e0ec')}}}
+function tkCloud(c,x,y,w,col){pxF(c,x,y,w,4,col);pxF(c,x+3,y-3,w-8,3,col);pxF(c,x+7,y-5,Math.max(4,w-16),2,col);pxF(c,x+2,y+4,w-4,1,'rgba(160,185,210,.35)')}
+function tkScene(c,W,H,key,seed,opt){const sc=TK_SCENE[key]||TK_SCENE.hills,R=pxRand(seed),ph=opt.ph||0;
+ const hr=new Date().getHours(),night=opt.live&&(hr<6||hr>=21),dusk=opt.live&&(hr>=19&&hr<21);
+ const sky=night?['#0b1630','#0f1d3d','#14264a','#1b335b','#22406a','#2a4c78']:dusk?['#2f2d6a','#5b3f86','#a4507e','#e0706a','#f39a62','#f8bd72']:(()=>{const s0=sc.sky;return[s0[0],s0[0],s0[1],s0[2],s0[3],tkSh(s0[3],.25)]})();
+ pxSky(c,W,sky,Math.ceil(H*.62/6));
+ if(night){for(let i=0;i<50;i++)pxF(c,Math.floor(R()*W),Math.floor(R()*H*.5),1,1,R()>.8?'#ffe9b0':'#fff');pxDisc(c,Math.floor(W*.8),12,4,'#f4f1d8');pxDisc(c,Math.floor(W*.8)+2,11,3,sky[1])}
+ else{const sx=Math.floor(W*(.12+R()*.76)),sy=9+Math.floor(R()*10);pxDisc(c,sx,sy,7,'rgba(255,243,196,.35)');pxDisc(c,sx,sy,5,dusk?'#ffd08a':'#fff3c4')}
+ if(!night)for(let i=0;i<4;i++){const w=16+Math.floor(R()*18),x=Math.floor(((R()*W*1.6-ph*.08)%(W+50)+W+50)%(W+50))-30,y=8+Math.floor(R()*22);tkCloud(c,x,y,w,dusk?'rgba(255,214,190,.9)':'rgba(255,255,255,.92)')}
+ const dk=night?-.55:0,sh=col=>dk?tkSh(col,dk):col;
+ const pk=(n,base,amp,off,sl)=>{const sp=W+W/n*2;return Array.from({length:n+2},(_,i)=>[Math.round((((i-.5)*W/n+off)%sp+sp)%sp)-W/n,Math.round(base-R()*amp),sl*(.7+R()*.6)])};
+ const o1=-(ph*.12),o2=-(ph*.3),o3=-(ph*.6),gy=Math.floor(H*.7),py=Math.floor(H*.82);
+ if(key==='canyon'||key==='outback'){pxMtn(c,W,H,pk(3,H*.4,6,o1,.25),sh(sc.far));for(let i=0;i<5;i++){const x=Math.floor(((R()*W+o2)%(W+40)+W+40)%(W+40))-20,w=18+Math.floor(R()*28),y=Math.floor(H*.36+R()*12);pxF(c,x,y,w,H,sh(sc.far2||sc.mid));pxF(c,x,y,w,2,sh(tkSh(sc.near,.1)));for(let yy=y+5;yy<gy;yy+=5)pxF(c,x,yy,w,1,sh(tkSh(sc.far2||sc.mid,-.12)));pxF(c,x+w-3,y,3,H,sh(tkSh(sc.far2||sc.mid,-.2)))}}
+ else{pxMtn(c,W,H,pk(4,H*.26,H*.1,o1,.9),sh(sc.far),sc.snow?Math.floor(H*.33):null);if(sc.snow===2)pxMtn(c,W,H,pk(3,H*.16,H*.06,o1*.8,1.1),sh('#c9d4e6'),Math.floor(H*.3))}
+ for(let y=Math.floor(H*.44);y<Math.floor(H*.56);y++)for(let x=(y%2);x<W;x+=2)pxF(c,x,y,1,1,night?'rgba(20,30,60,.12)':'rgba(255,255,255,.16)');
+ if(key!=='canyon'&&key!=='outback'&&key!=='polder'&&key!=='country')pxMtn(c,W,H,pk(5,H*.46,H*.08,o2,.65),sh(sc.mid),sc.snow&&key!=='alpine'?Math.floor(H*.42):null);
+ pxWave(c,W,H,Math.floor(H*.6),3,26,-o2*1.4,sh(tkSh(sc.mid,.05)),sh(tkSh(sc.mid,.22)));
+ if(sc.trees)for(let i=0;i<14;i++){const x=Math.floor(((i*W/14+o2*1.3)%(W+20)+W+20)%(W+20))-10;gyPine(c,x,Math.floor(H*.64)+(i%3)*2,sh('#2f6b45'),sh('#24563a'))}
+ if(sc.sea||sc.water){const w0=Math.floor(H*.6);pxF(c,0,w0,W,gy-w0+2,sh(sc.sea||sc.water));pxF(c,0,w0,W,1,sh(tkSh(sc.sea||sc.water,.35)));for(let y=w0+2;y<gy;y+=2)for(let x=((y*5)%11);x<W;x+=13)pxF(c,Math.floor((x-ph*.4)%W+W)%W,y,4,1,'rgba(255,255,255,.3)')}
+ if(sc.mill)for(let i=0;i<2;i++){const x=Math.floor(((W*(.2+i*.5)+o2)%W+W)%W);pxF(c,x,gy-16,5,16,sh('#6b4a3a'));pxPoly(c,[[x-1,gy-16],[x+2.5,gy-20],[x+6,gy-16]],sh('#4a3428'));const cx=x+2,cy=gy-17,an0=(ph/20)%6.28;for(let k=0;k<4;k++){const an=an0+k*1.57;for(let r2=2;r2<9;r2++)pxF(c,Math.round(cx+Math.cos(an)*r2),Math.round(cy+Math.sin(an)*r2),1,1,sh('#f2efe8'))}}
+ const G=sh(sc.near);pxF(c,0,gy,W,H-gy,G);pxF(c,0,gy,W,1,sh(tkSh(sc.near,.25)));
+ for(let y=gy+1;y<H;y++)for(let x=0;x<W;x++){const h=(x*73+y*151+Math.floor(-o3)*73)%97;if(h<5)pxF(c,x,y,1,1,sh(tkSh(sc.near,.14)));else if(h>91)pxF(c,x,y,1,1,sh(tkSh(sc.near,-.12)))}
+ if(sc.heather)for(let y=gy;y<H;y++)for(let x=0;x<W;x++)if((x*7+y*3+Math.floor(-o3))%13===0)pxF(c,x,y,1,1,'#b07cc0');
+ for(let i=0;i<6;i++){const x=Math.floor(((i*W/6+o3+R()*30)%(W+20)+W+20)%(W+20))-10,y=gy+2+Math.floor(R()*(py-gy-6));if(i%2){pxF(c,x,y,4,2,sh('#8a8f98'));pxF(c,x,y,3,1,sh('#b4b9c2'))}else{pxF(c,x,y,6,2,sh(tkSh(sc.near,-.25)));pxF(c,x+1,y-1,4,1,sh(tkSh(sc.near,-.15)))}}
+ for(let x=0;x<W;x++){const y=Math.round(py+Math.sin((x-o3)/18)*2);pxF(c,x,y-1,1,1,sh(tkSh(sc.path,-.25)));pxF(c,x,y,1,6,sh(sc.path));pxF(c,x,y,1,1,sh(tkSh(sc.path,.2)));pxF(c,x,y+6,1,1,sh(tkSh(sc.path,-.25)));if(((x-Math.floor(o3))%11+11)%11===0)pxF(c,x,y+3,2,1,sh(tkSh(sc.path,-.2)))}
+ pxF(c,0,H-4,W,4,sh(tkSh(sc.near,-.2)));for(let x=0;x<W;x+=2)pxF(c,x,H-5-((x*7)%3),1,2,sh(tkSh(sc.near,-.1)));
+ for(let i=0;i<9;i++){const x=Math.floor(((i*29-o3)%W+W)%W),y=gy+3+((i*13)%Math.max(1,py-gy-6));pxF(c,x,y,1,2,sh('#3f7a3a'));pxF(c,x-1,y-1,3,1,['#f2613f','#ffd166','#e86fa8','#ffffff'][i%4])}
+ if(opt.lm)tkLandmark(c,opt.lm,Math.floor(W*.76),gy,sh);
+ if(opt.flags)opt.flags.forEach(([fx,col])=>{const y=Math.round(py+Math.sin((fx-o3)/18)*2);pxF(c,fx,y-12,1,12,'#5a4632');pxF(c,fx+1,y-12,6,4,col);pxF(c,fx+1,y-12,6,1,'rgba(255,255,255,.35)')});
+ if(opt.hiker){const hx=Math.floor(W*.42),hy=Math.round(py+Math.sin((hx-o3)/18)*2)-10,f=opt.frame||0;
+  const Aa=['....hhh.....','...hhhhh....','....sss.BB..','....ses.BB..','...TTTTBBB..','..sTTTTBBB..','..sTTTT.....','....PPPP....',f?'....PP.PP...':'....PPPP....',f?'...PP...PP..':'....PP.PP...',f?'...kk...kk..':'....kk.kk...'];
+  pxF(c,hx+2,hy+11,8,1,'rgba(0,0,0,.2)');pxSprite(c,hx,hy,Aa,{h:'#7a2e1f',s:'#e8b48a',e:'#2b1d14',B:'#3a5a8c',T:'#e9c46a',P:'#2f3e46',k:'#1d1d1d'});pxF(c,hx+2,hy+4,1,7,'#7a5a3a')}}
+function tkLandmark(c,lm,x,gy,sh){const F=(a,b,w,h,col)=>pxF(c,a,b,w,h,sh(col));
+ if(lm==='ruins'){for(let i=0;i<5;i++){F(x+i*6,gy-8-(i%2)*3,5,8+(i%2)*3,'#a59b8b');F(x+i*6,gy-8-(i%2)*3,5,1,'#c9bfae');F(x+i*6,gy-10-(i%2)*3,5,2,'#8a5a3a')}}
+ else if(lm==='stacks'){[[0,14,6],[9,10,5],[17,16,7]].forEach(([dx,h,w])=>{F(x+dx,gy-h,w,h,'#c98d55');F(x+dx,gy-h,w,1,'#e7b07a');F(x+dx,gy-h,1,h,'#e0a46c')})}
+ else if(lm==='torii'){F(x,gy-16,22,2,'#c0392b');F(x+2,gy-13,18,2,'#c0392b');F(x+3,gy-14,2,14,'#c0392b');F(x+17,gy-14,2,14,'#c0392b')}
+ else if(lm==='church'){F(x,gy-14,16,14,'#d9c39a');F(x+5,gy-24,6,10,'#d9c39a');F(x+4,gy-26,8,2,'#b5482f');F(x-1,gy-15,18,2,'#b5482f');F(x+6,gy-6,4,6,'#5a4632');F(x+7,gy-20,2,3,'#3b2f22')}
+ else if(lm==='wall'){for(let i=0;i<40;i+=4){F(x-20+i,gy-6,4,6,'#9a9184');F(x-20+i,gy-6,3,1,'#b8afa1')}}
+ else if(lm==='windmill'){F(x,gy-18,6,18,'#6b4a3a');for(let s=0;s<10;s++){F(x+3+s,gy-19-s,1,1,'#f2efe8');F(x+3-s,gy-19+s,1,1,'#f2efe8');F(x+3+s,gy-19+s,1,1,'#f2efe8');F(x+3-s,gy-19-s,1,1,'#f2efe8')}}
+ else if(lm==='lighthouse'){F(x,gy-22,6,22,'#f2efe8');for(let y=gy-20;y<gy;y+=6)F(x,y,6,3,'#c0392b');F(x-1,gy-25,8,3,'#2b2d34');F(x+1,gy-24,4,1,'#ffd166')}
+ else if(lm==='castle'){F(x,gy-14,20,14,'#8a8f98');for(let i=0;i<5;i++)F(x+i*4,gy-16,2,2,'#8a8f98');F(x+7,gy-6,5,6,'#3b3f4a')}
+ else if(lm==='flags'){for(let i=0;i<14;i++)F(x-10+i*3,gy-14+Math.round(Math.sin(i/2)*2),2,3,['#3b82f6','#ffffff','#ef4444','#22c55e','#facc15'][i%5]);F(x-11,gy-16,1,16,'#5a4632');F(x+32,gy-16,1,16,'#5a4632')}
+ else if(lm==='hut'){F(x,gy-8,14,8,'#8a5a3a');pxPoly(c,[[x-2,gy-8],[x+7,gy-14],[x+16,gy-8]],sh('#b5482f'));F(x+5,gy-5,3,5,'#3b2f22')}
+ else if(lm==='arch'){F(x,gy-16,4,16,'#b4552f');F(x+14,gy-16,4,16,'#b4552f');F(x,gy-18,18,4,'#c96f45')}
+ else if(lm==='falls'){F(x,gy-30,12,30,'#5f7f73');F(x+4,gy-30,4,30,'#e6f2fb');for(let y=gy-30;y<gy;y+=3)F(x+5,y,1,1,'#ffffff')}
+ else if(lm==='gum'){F(x+4,gy-18,2,18,'#f2efe8');[[0,-20],[6,-22],[-4,-16],[9,-16]].forEach(([dx,dy])=>pxDisc(c,x+4+dx,gy+dy,4,sh('#6f9a5a')))}
+ else if(lm==='granite'){pxPoly(c,[[x,gy],[x+6,gy-24],[x+18,gy-26],[x+26,gy]],sh('#c9c9cf'));F(x+6,gy-24,12,2,'#e4e4e9')}}
+// Postcard: a framed scene with a stamp. Same stage always gives the same card.
+function tkCard(cv,i,k){const tr=TK_TR[i],c=cv.getContext('2d'),W=cv.width,H=cv.height,last=k===tr[6].length-1;tkScene(c,W,H,tr[3],pxHash(tr[0]+k),{ph:k*37,lm:last||k%3===2?tr[4]:null});
+ pxF(c,0,0,W,3,'#fbf6ea');pxF(c,0,H-3,W,3,'#fbf6ea');pxF(c,0,0,3,H,'#fbf6ea');pxF(c,W-3,0,3,H,'#fbf6ea');pxF(c,3,3,W-6,1,'rgba(0,0,0,.12)');
+ const sx=W-20,sy=6,hue=pxHash(tr[0])%360;pxF(c,sx,sy,14,16,'#fbf6ea');for(let a=0;a<14;a+=2){pxF(c,sx+a,sy-1,1,1,'#fbf6ea');pxF(c,sx+a,sy+16,1,1,'#fbf6ea')}for(let b=0;b<16;b+=2){pxF(c,sx-1,sy+b,1,1,'#fbf6ea');pxF(c,sx+14,sy+b,1,1,'#fbf6ea')}
+ c.fillStyle=`hsl(${hue} 55% 45%)`;c.fillRect(sx+2,sy+2,10,12);pxF(c,sx+4,sy+5,6,1,'#fff');pxF(c,sx+4,sy+8,4,1,'#fff');pxF(c,sx+4,sy+11,5,1,'#fff')}
+
+let TK_PH=0,TK_FR=0;
+function tkPaint(){const cv=$('#tkc');if(!cv)return;const p=tkPos(),c=cv.getContext('2d');TK_PH+=1.2;TK_FR^=1;
+ const key=p.world?p.scene:p.tr[3],seed=p.world?pxHash('w'+p.leg):pxHash(p.tr[0]);
+ const flags=p.world?[]:[[Math.floor(cv.width*.42)+Math.round(Math.min(1,p.toNext/Math.max(.1,p.len/(p.n-1)))*90)+14,'#f2613f']];
+ const lm=!p.world&&(p.len-p.rem<p.len*.12)?p.tr[4]:null;tkScene(c,cv.width,cv.height,key,seed,{ph:TK_PH+p.km*40,hiker:1,frame:TK_FR,flags,lm,live:1});
+ document.querySelectorAll('canvas[data-pc]').forEach(el=>{if(el.dataset.done)return;const[i,k]=el.dataset.pc.split(',').map(Number);tkCard(el,i,k);el.dataset.done=1})}
+setInterval(()=>{if(document.getElementById('tkc')&&!document.hidden)tkPaint()},380);
+function tkProgress(p){const W=220,cv=document.createElement('canvas');return''}
+function vTrek(){const t=tkState(),p=tkPos(),lv=tkLevel(p.km),stk=tkStreak(),pcs=tkPostcards(p),today=tkKm(D()),st=S.steps[D()]||0;setTimeout(tkPaint,0);
+ const newPc=pcs.length-(t.seen||0);if(newPc>0&&t.seen!=null){setTimeout(()=>{try{confetti()}catch(e){}chime&&chime([523,659,784])},250)}t.seen=pcs.length;
+ const ms=TK_MS.find(m=>m[0]>p.km)||[Math.ceil(p.km/384400+1)*384400,'to the Moon and back'];
+ const head=p.world?`World Walk · lap ${p.lap}`:`Trail ${p.i+1} of ${TK_TR.length} · ${p.tr[1]}`;
+ const title=p.world?`${p.from} → ${p.to}`:p.tr[0];
+ const bar=p.world?`<div class=bar style="height:10px"><i style="width:${Math.round(p.rem/p.len*100)}%;background:#7cc644"></i></div>`:`<div style="position:relative;height:16px;margin:4px 0"><div style="position:absolute;left:0;right:0;top:6px;height:4px;border-radius:2px;background:var(--c2)"></div><div style="position:absolute;left:0;top:6px;height:4px;border-radius:2px;background:#7cc644;width:${Math.round(p.rem/p.len*100)}%"></div>${p.tr[6].map((s,k)=>`<i style="position:absolute;top:3px;left:calc(${Math.round(k/(p.n-1)*100)}% - 5px);width:10px;height:10px;border-radius:2px;background:${k<=p.reached?'#2f7a40':'#c9c3b8'};border:2px solid var(--c)"></i>`).join('')}</div><div style="display:flex;justify-content:space-between"><small style="margin:0">${esc(p.tr[6][0])}</small><small style="margin:0">${esc(p.tr[6][p.n-1])}</small></div>`;
+ const daysLeft=today>0?Math.ceil((p.len-p.rem)/Math.max(1,today)):null;
+ const box=(l,v,s)=>`<div style="background:var(--c2);border-radius:10px;padding:8px 10px;min-width:0"><small style="margin:0">${l}</small><div style="font:500 16px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${v}</div><small style="margin:0">${s}</small></div>`;
+ const recent=pcs.slice(-6).reverse();
+ return`<a href="#/fuel">‹ Diet, water and steps</a><small style="display:block;margin-top:6px">${head}</small><h1 style="margin-top:0">${esc(title)}</h1>
+ <div class=card style="padding:10px"><canvas id=tkc width=220 height=110 style="width:100%;image-rendering:pixelated;border-radius:8px;display:block"></canvas><div style="margin-top:8px">${bar}</div></div>
+ <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px">${box('Today',today.toFixed(1)+' km',st.toLocaleString('en-GB')+' steps')}${box(p.world?'Leg':'Trail',p.rem.toFixed(1)+' km','of '+r0(p.len)+(daysLeft?' · ~'+daysLeft+' days left':''))}${box('Next stop',p.toNext.toFixed(1)+' km',esc(p.world?p.to:(p.next||p.tr[6][p.n-1])))}</div>
+ <div class=card style="display:flex;align-items:center;gap:12px"><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">Walker level ${lv.l}</b><div class=bar style="height:6px;margin:4px 0"><i style="width:${Math.round((p.km-lv.prev)/(lv.need-lv.prev)*100)}%;background:#e0a106"></i></div><small style="margin:0">${r0(p.km)} km walked · next level at ${r0(lv.need)} km</small></span><span style="text-align:right"><b style="font:500 18px var(--mono);display:block">${stk}</b><small style="margin:0">day streak</small></span></div>
+ ${secH('image','Postcards',`<small style="margin:0">${pcs.length} collected</small>`)}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${recent.map(([i,k])=>`<div><canvas data-pc="${i},${k}" width=112 height=76 style="width:100%;image-rendering:pixelated;border-radius:6px;display:block"></canvas><small style="margin:2px 0 0;display:block"><b style="font-weight:500;color:var(--t)">${esc(TK_TR[i][6][k])}</b> · ${esc(TK_TR[i][0])}</small></div>`).join('')||'<small>Walk to the first stage to get your first postcard.</small>'}</div>
+ ${pcs.length>6?fold('All postcards',pcs.length+' cards',`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${pcs.slice(0,-6).reverse().map(([i,k])=>`<div><canvas data-pc="${i},${k}" width=112 height=76 style="width:100%;image-rendering:pixelated;border-radius:4px;display:block"></canvas><small style="margin:2px 0 0;display:block;font-size:11px">${esc(TK_TR[i][6][k])}</small></div>`).join('')}</div>`):''}
+ ${fold('Trails',`${Math.min(p.i,TK_TR.length)} of ${TK_TR.length} done`,TK_TR.map((tr,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--hl);${i>p.i?'opacity:.55':''}"><span style="display:flex;color:${i<p.i?'var(--ok)':i===p.i?'var(--g)':'var(--t2)'}">${ic(i<p.i?'check':i===p.i?'pin':'flag',16)}</span><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">${esc(tr[0])}</b><small style="margin:0">${esc(tr[1])} · ${r0(tr[2])} km${i<p.i?' · souvenir: '+esc(tr[5]):''}</small></span></div>`).join('')+`<div style="display:flex;align-items:center;gap:10px;padding:7px 0;${p.world?'':'opacity:.55'}"><span style="display:flex">${ic('globe',16)}</span><span><b style="font-weight:500;display:block">World Walk</b><small style="margin:0">After the last trail: city to city around the world, without end</small></span></div>`)}
+ ${fold('Souvenirs',`${p.i} collected`,p.i?`<div style="display:flex;flex-wrap:wrap;gap:6px">${TK_TR.slice(0,p.i).map(tr=>`<span class=chip style="margin:0">${ic('gem',12)} ${esc(tr[5])}</span>`).join('')}</div>`:'<small>Finish your first trail to get its souvenir.</small>')}
+ ${fold('Milestones',`next: ${ms[1]}`,`<small style="margin:0">${r0(p.km)} km of ${r0(ms[0])} km to ${ms[1]}</small><div class=bar style="height:8px;margin:6px 0"><i style="width:${Math.min(100,Math.round(p.km/ms[0]*100))}%;background:#3b82f6"></i></div><div style="display:flex;flex-wrap:wrap;gap:6px">${TK_MS.filter(m=>m[0]<=p.km).map(m=>`<span class=chip style="margin:0">${ic('award',12)} ${m[1]}</span>`).join('')}</div>`)}
+ ${fold('How it works','steps become real km',`<div style="font-size:14px;color:var(--t2);line-height:1.6">Your steps × your stride length = the real distance your hiker walks. 10,000 steps is about ${(10000*tkStride()/1000).toFixed(1)} km. The trails come in a fixed order, from short to long. You get a postcard at every stage and a souvenir at the end of each trail. After the last trail comes the World Walk. The trek started on ${t.d0}.</div><small style="display:block;margin-top:8px">Stride length (metres)</small><input type=number step=0.01 inputmode=decimal data-c=tkst value="${tkStride()}" style="max-width:120px">`)}`}
+function tkFuelCard(){const p=tkPos(),today=tkKm(D());return`<a href="#/trek" class=card style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--t)"><canvas id=tkm width=96 height=56 style="width:96px;height:56px;image-rendering:pixelated;border-radius:8px;flex:none"></canvas><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">${esc(p.world?'World Walk · '+p.to:p.tr[0])}</b><small style="margin:0">${today.toFixed(1)} km today · next stop in ${p.toNext.toFixed(1)} km</small></span>${ic('chev',18)}</a>`}
+function tkMini(){const cv=$('#tkm');if(!cv)return;const p=tkPos();tkScene(cv.getContext('2d'),96,56,p.world?p.scene:p.tr[3],p.world?pxHash('w'+p.leg):pxHash(p.tr[0]),{ph:p.km*40,hiker:1})}
