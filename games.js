@@ -123,24 +123,63 @@ function gyColIcon(i,own){const x=GY_COL[i],cv=document.createElement('canvas');
 
 /* ---------- Gym: the lifter (your outlined picture, coloured per muscle) ---------- */
 let GY_IMG=null;
-// The lifter is your original drawing at full size. Lines become pure black (no grey); short hatch strokes are dropped.
-// Each muscle is filled with one flat colour and gets a 2-pixel border in a darker tone, so every group is clear even before you train it.
-const GY_BW=900,GY_BH=998;
-function gyImgs(){if(GY_IMG)return GY_IMG;GY_IMG=new Promise(ok=>{const a=new Image(),m=new Image();let n=0;const done=()=>{if(++n<2)return;const W=GY_BW,H=GY_BH,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.drawImage(m,0,0);const md=c.getImageData(0,0,W,H).data;c.clearRect(0,0,W,H);c.drawImage(a,0,0);const ad=c.getImageData(0,0,W,H).data;
-  const id=new Uint8Array(W*H),body=new Uint8Array(W*H),dark=new Uint8Array(W*H);for(let i=0;i<W*H;i++){body[i]=md[i*4+3]?1:0;id[i]=body[i]?md[i*4]>>4:0;const l=ad[i*4]*.3+ad[i*4+1]*.59+ad[i*4+2]*.11;dark[i]=body[i]&&l<105?1:0}
-  // keep the two figures only
-  const comp=new Int32Array(W*H).fill(-1),sz=[];for(let k0=0;k0<W*H;k0++){if(!body[k0]||comp[k0]>=0)continue;const ci=sz.length,st=[k0];comp[k0]=ci;let z=0;while(st.length){const k=st.pop();z++;const x=k%W;for(const nb of[x>0?k-1:-1,x<W-1?k+1:-1,k-W,k+W])if(nb>=0&&nb<W*H&&body[nb]&&comp[nb]<0){comp[nb]=ci;st.push(nb)}}sz.push(z)}
-  const keep=sz.map((v,i)=>[v,i]).sort((p,q)=>q[0]-p[0]).slice(0,2).map(x=>x[1]);for(let k=0;k<W*H;k++)if(body[k]&&!keep.includes(comp[k])){body[k]=0;id[k]=0;dark[k]=0}
-  // drop short dark strokes (hatching); keep long lines
-  const lc=new Int32Array(W*H).fill(-1),ls=[];for(let k0=0;k0<W*H;k0++){if(!dark[k0]||lc[k0]>=0)continue;const ci=ls.length,st=[k0];lc[k0]=ci;let z=0;while(st.length){const k=st.pop();z++;const x=k%W;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const nb=k+j*W+i;if(nb>=0&&nb<W*H&&Math.abs((nb%W)-x)<=1&&dark[nb]&&lc[nb]<0){lc[nb]=ci;st.push(nb)}}}ls.push(z)}
-  const kind=new Uint8Array(W*H);for(let k=0;k<W*H;k++){if(!body[k])continue;kind[k]=dark[k]&&ls[lc[k]]>=60?2:1;const x=k%W;if(x>0&&!body[k-1]||x<W-1&&!body[k+1]||!body[k-W]||!body[k+W])kind[k]=2}
-  const edge=new Uint8Array(W*H);for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const k=y*W+x;if(kind[k]!==1||!id[k])continue;for(let j=-2;j<=2&&!edge[k];j++)for(let i=-2;i<=2;i++){const q=k+j*W+i;if(body[q]&&id[q]!==id[k]){edge[k]=1;break}}}
-  GY_HITD={W,H,id,kind,edge};ok(GY_HITD)};
- a.onload=done;m.onload=done;a.onerror=m.onerror=()=>ok(null);a.src='img/lifter.png';m.src='img/lifter-mask.png?v=2'});return GY_IMG}
-function gyBodyPaint(cv,colOf,sel){gyImgs().then(D0=>{if(!D0||!cv.isConnected)return;const{W,H,id,kind,edge}=D0;cv.width=W;cv.height=H;const c=cv.getContext('2d'),img=c.createImageData(W,H),p=img.data,skin=[232,183,150];
- for(let i=0;i<W*H;i++){const kd=kind[i];if(!kd)continue;let col;if(kd===2)col=[24,20,37];else{const v=id[i];col=v?colOf[v-1]:skin;if(sel&&!(v&&GY_MUS[v-1]===sel))col=v?[214,220,230]:[240,214,194];if(v&&edge[i])col=col.map(q=>q*.68)}p[i*4]=col[0];p[i*4+1]=col[1];p[i*4+2]=col[2];p[i*4+3]=255}
- c.putImageData(img,0,0)})}
-function gyBodyHit(cv,e){if(!GY_HITD)return'';const{W,H,id,kind}=GY_HITD,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<20;r+=2)for(let dy=-r;dy<=r;dy+=2)for(let dx=-r;dx<=r;dx+=2){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const k=y*W+x;if(kind[k]&&id[k])return GY_MUS[id[k]-1]}return''}
+// The lifter: a hand-built pixel man, front and back, drawn from ellipses and blocks on a 148 x 132 grid.
+// Every muscle has its own parts (for example two delt heads, six abs, three quad heads); black outline, darker lines between parts.
+const GY_BW=148,GY_BH=132;
+function gyBuildMan(){const W=GY_BW,H=GY_BH,K=1.5,id=new Int16Array(W*H),sh=new Float32Array(W*H),ids=['bg'];const key=k=>{let i=ids.indexOf(k);if(i<0){ids.push(k);i=ids.length-1}return i};
+ const put=(x,y,v,s)=>{if(x>=0&&y>=0&&x<W&&y<H){id[y*W+x]=v;sh[y*W+x]=s}};
+ const ell=(ox,cx,cy,rx,ry,k)=>{const v=key(k);if(k.includes('#')){rx*=1.1;ry*=1.06}cx*=K;cy*=K;rx*=K;ry*=K;for(let y=Math.floor(cy-ry);y<=cy+ry;y++)for(let x=Math.floor(ox+cx-rx);x<=ox+cx+rx;x++){const dx=(x+.5-ox-cx)/rx,dy=(y+.5-cy)/ry;if(dx*dx+dy*dy<=1)put(x,y,v,dx*.55+dy*.75)}};
+ const rct=(ox,x,y,w,h,k)=>{const v=key(k);for(let j=Math.round(y*K);j<Math.round((y+h)*K);j++)for(let i=Math.round(ox+x*K);i<Math.round(ox+(x+w)*K);i++)put(i,j,v,((j/K)-y)/h*1.1-.55)};
+ const pix=(ox,x,y,k)=>put(Math.round(ox+x*K),Math.round(y*K),key(k),0);
+ const body=ox=>{ell(ox,23.5,8,5,6,'skin');ell(ox,18.4,8.5,1,1.6,'skin');ell(ox,28.6,8.5,1,1.6,'skin');rct(ox,20,12,7,4,'skin');
+  for(let y=15;y<44;y+=.5){const w=y<18?11+(y-15)*.75:y<24?13.3:y<35?13.3-(y-24)*.46:8.2+(y-35)*.12;rct(ox,23.5-w,y,w*2,.6,'skin')}
+  [[9.3,26,3.6,8.6],[37.7,26,3.6,8.6],[7.8,39,3,7.6],[39.2,39,3,7.6],[7.3,47.5,2.5,2.5],[39.7,47.5,2.5,2.5],[18.5,55,5.1,9],[28.5,55,5.1,9],[19,63,3.9,6],[28,63,3.9,6],[19.2,68.6,2.7,2.2],[27.8,68.6,2.7,2.2],[18.9,73,3.3,4.6],[28.1,73,3.3,4.6],[19.6,78,1.7,3.2],[27.4,78,1.7,3.2]].forEach(([x,y,a,b])=>ell(ox,x,y,a,b,'skin'));
+  rct(ox,17.2,80.6,4.6,1.8,'shoe');rct(ox,16.6,81.6,5,1.2,'shoe');rct(ox,25.2,80.6,4.6,1.8,'shoe');rct(ox,25.4,81.6,5,1.2,'shoe');rct(ox,14.6,42,18.3,7.5,'shorts');rct(ox,14.6,42,18.3,1,'band');rct(ox,14.6,43.5,1,6,'stripe');rct(ox,31.9,43.5,1,6,'stripe')};
+ const A=4,B=78;body(A);body(B);
+ ell(A,23.5,4.2,5.4,2.6,'hair');rct(A,18.4,4,1.4,4,'hair');rct(A,27.2,4,1.4,4,'hair');rct(A,20.5,7.4,2,.6,'brow');rct(A,25,7.4,2,.6,'brow');pix(A,21.5,8.6,'eye');pix(A,26,8.6,'eye');rct(A,22.5,11,2.2,.5,'brow');
+ [[18,15.4,2.6,1.5],[29,15.4,2.6,1.5]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'traps#'+i));
+ [[9.4,19.4,3.8,4.1],[37.6,19.4,3.8,4.1]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'shoulders#s'+i));
+ [[12.2,18.6,2.8,3.2],[34.8,18.6,2.8,3.2]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'shoulders#f'+i));
+ [[18.6,21.4,5.2,2.4],[28.4,21.4,5.2,2.4]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'chest#u'+i));
+ [[18.4,23.6,5.2,2.6],[28.6,23.6,5.2,2.6]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'chest#l'+i));
+ [[9.3,27.6,2.7,5.2],[37.7,27.6,2.7,5.2]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'biceps#'+i));
+ [[8.5,35.6,2.5,4],[38.5,35.6,2.5,4]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'forearms#a'+i));
+ [[7.4,40.6,2.2,4.2],[39.6,40.6,2.2,4.2]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'forearms#b'+i));
+ [[14.4,27.4,1.6,1],[14.6,29.4,1.6,1],[32.6,27.4,1.6,1],[32.4,29.4,1.6,1]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'abs#s'+i));
+ [[16.6,33.6,1.5,4.2],[30.4,33.6,1.5,4.2]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'abs#o'+i));
+ for(let r=0;r<3;r++){rct(A,18.8,26.6+r*3.8,4.2,3.2,'abs#a'+r);rct(A,24,26.6+r*3.8,4.2,3.2,'abs#b'+r)}rct(A,19.6,38.2,7.8,3.4,'abs#v');pix(A,23.5,37.6,'eye');
+ [[15.9,56,2.6,8.6],[31.1,56,2.6,8.6]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'quads#o'+i));
+ [[18.9,55.5,2.5,8.4],[28.1,55.5,2.5,8.4]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'quads#r'+i));
+ [[20.9,62.6,1.7,2.8],[26.1,62.6,1.7,2.8]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'quads#t'+i));
+ [[17.4,72,1.7,4],[29.6,72,1.7,4]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'calves#a'+i));
+ [[20.2,72.4,1.3,3.6],[26.8,72.4,1.3,3.6]].forEach(([x,y,a,b],i)=>ell(A,x,y,a,b,'calves#b'+i));
+ ell(B,23.5,7.4,5.2,6,'hair');
+ const tu=key('traps#u'),tm=key('traps#m');for(let y=Math.round(12.5*K);y<Math.round(33*K);y++){const yy=y/K,hw=(yy<18.5?3.2+(yy-12.5)*1.45:11.9*(33-yy)/14.5)*K;for(let x=Math.round(B+23.5*K-hw);x<Math.round(B+23.5*K+hw);x++)put(x,y,yy<19?tu:tm,(yy-19)/14)}
+ [[10.4,19.4,3.6,3.8],[36.6,19.4,3.6,3.8]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'rdelt#'+i));
+ [[16.6,28.5,4.4,7.6],[30.4,28.5,4.4,7.6]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'lats#'+i));
+ [[8.4,26.6,2.2,5],[38.6,26.6,2.2,5]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'triceps#l'+i));
+ [[10.2,28,2,5],[36.8,28,2,5]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'triceps#m'+i));
+ [[8.5,36.6,2.5,4.4],[38.5,36.6,2.5,4.4]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'forearms#c'+i));
+ rct(B,20.6,31,2.6,10,'lowback#a');rct(B,23.8,31,2.6,10,'lowback#b');
+ [[19.4,46.2,4.4,4.4],[27.6,46.2,4.4,4.4]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'glutes#'+i));
+ [[16.8,58.6,2.5,7.8],[30.2,58.6,2.5,7.8]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'hams#o'+i));
+ [[20.1,59,2.3,7.6],[26.9,59,2.3,7.6]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'hams#i'+i));
+ [[17.6,71.6,2.1,4.4],[29.4,71.6,2.1,4.4]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'calves#o'+i));
+ [[20.3,71.4,2,4.6],[26.7,71.4,2,4.6]].forEach(([x,y,a,b],i)=>ell(B,x,y,a,b,'calves#i'+i));
+ const mi=ids.map(k=>GY_MUS.indexOf(k.split('#')[0]));return{W,H,id,sh,ids,mi}}
+function gyImgs(){if(!GY_IMG){GY_HITD=gyBuildMan();GY_IMG=Promise.resolve(GY_HITD)}return GY_IMG}
+const GY_PART={skin:[232,183,150],hair:[115,62,57],shorts:[58,68,102],band:[90,105,136],stripe:[254,174,52],shoe:[38,43,68],brow:[115,62,57],eye:[24,20,37]};
+function gyBodyPaint(cv,colOf,sel){gyImgs().then(D0=>{if(!cv.isConnected)return;const{W,H,id,sh,ids,mi}=D0;cv.width=W;cv.height=H;const c=cv.getContext('2d'),img=c.createImageData(W,H),p=img.data,dk=(q,f)=>q.map(v=>Math.max(0,Math.min(255,Math.round(f>0?v+(255-v)*f:v*(1+f)))));
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x,v=id[k];if(!v)continue;const m=mi[v],nb=[x<W-1?id[k+1]:0,x>0?id[k-1]:0,y<H-1?id[k+W]:0,y>0?id[k-W]:0];let col;
+  if(m>=0){col=colOf[m];if(sel&&GY_MUS[m]!==sel)col=[214,220,230]}else col=GY_PART[ids[v]]||GY_PART.skin;
+  if(nb.includes(0))col=[24,20,37];else if(m<0&&ids[v]!=='skin'&&ids[v]!=='eye'&&ids[v]!=='brow'&&nb.some(n=>n&&ids[n]!==ids[v]))col=dk(col,-.35);
+  else if(m>=0&&nb.some(n=>n&&mi[n]!==m))col=GY_MUS[m]===sel?[255,255,255]:dk(col,-.5);
+  else if(m>=0&&nb.some(n=>n!==v&&mi[n]===m))col=dk(col,-.28);
+  else{const s=sh[k];col=dk(col,s>.62?-.22:s>.3?-.1:s<-.6?.3:s<-.3?.14:0)}
+  if(m<0&&ids[v]==='skin'&&nb.some(n=>n&&mi[n]>=0))col=dk(GY_PART.skin,-.25);
+  p[k*4]=col[0];p[k*4+1]=col[1];p[k*4+2]=col[2];p[k*4+3]=255}
+ c.putImageData(img,0,0);pxQuant(c,W,H)})}
+function gyBodyHit(cv,e){const D0=GY_HITD||(gyImgs(),GY_HITD);const{W,H,id,mi}=D0,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<3;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const m=mi[id[y*W+x]];if(m>=0)return GY_MUS[m]}return''}
 function gyBodyDraw(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const x=st.mus[m];return x.l?gyShade(x.r,x.f):[192,203,220]}),sel)}
 function gyBodyHit(cv,e){if(!GY_HITD)return'';const{W,H,id,kind}=GY_HITD,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<4;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const k=y*W+x;if(kind[k]&&id[k])return GY_MUS[id[k]-1]}return''}
 let GY_HITD=null;
@@ -361,7 +400,7 @@ function vGym(){const st=gyStats(),g=gyG(),sel=S.gsel||'',L=GY_LOC[g.loc||0],vw=
  +`<div class=card style="padding:10px"><div style="display:flex;justify-content:space-between;font:500 13px var(--mono);color:var(--t2);margin-bottom:6px"><span>${L.n} · ${(g.loc||0)+1} of ${GY_LOC.length}</span><span style="display:flex;align-items:center;gap:4px">${ic('coin',14)} ${r0(st.coins)}</span></div><canvas id=gyr width=${GY_W} height=${GY_H} style="width:100%;image-rendering:pixelated;border-radius:8px;display:block"></canvas></div>`
  +gyShop(st,g)
  +secH('user','Your body',`<small style="margin:0">body level ${st.body}</small>`)
- +`<div class=card style="padding:10px">${seg([['s','Strength'],['w','This week']],vw,'gyvw')}<canvas id=gyb width=900 height=998 style="width:100%;display:block;cursor:pointer;margin-top:6px"></canvas>
+ +`<div class=card style="padding:10px">${seg([['s','Strength'],['w','This week']],vw,'gyvw')}<canvas id=gyb width=148 height=132 style="width:100%;display:block;cursor:pointer;margin-top:6px;image-rendering:pixelated"></canvas>
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${vw==='w'?['0 sets','1-4','5-9','10+'].map((t,i)=>`<small style="margin:0;display:flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:2px;background:${['#c0cbdc','#63c74d','#3e8948','#265c42'][i]}"></i>${t}</small>`).join(''):GY_RANK.map((r,i)=>`<small style="margin:0;display:flex;align-items:center;gap:4px"><i style="width:10px;height:10px;border-radius:2px;background:${GY_RC[i][i?1:0]}"></i>${r}</small>`).join('')}</div>
   <div style="background:var(--c2);border-radius:10px;padding:10px 12px;margin-top:10px">${sel?gyMusDetail(st,sel):`<small style="margin:0">Tap a muscle to see its level, best lift and what you need for the next level. One more rep at the same weight is usually 2 to 3 levels.</small>`}</div>
   <div style="margin-top:8px">${musRows}</div></div>`
