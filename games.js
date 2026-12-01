@@ -181,7 +181,6 @@ function gyBodyPaint(cv,colOf,sel){gyImgs().then(D0=>{if(!cv.isConnected)return;
  c.putImageData(img,0,0);pxQuant(c,W,H)})}
 function gyBodyHit(cv,e){const D0=GY_HITD||(gyImgs(),GY_HITD);const{W,H,id,mi}=D0,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<3;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const m=mi[id[y*W+x]];if(m>=0)return GY_MUS[m]}return''}
 function gyBodyDraw(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const x=st.mus[m];return x.l?gyShade(x.r,x.f):[192,203,220]}),sel)}
-function gyBodyHit(cv,e){if(!GY_HITD)return'';const{W,H,id,kind}=GY_HITD,b=cv.getBoundingClientRect(),x0=Math.floor((e.clientX-b.left)/b.width*W),y0=Math.floor((e.clientY-b.top)/b.height*H);for(let r=0;r<4;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;const k=y*W+x;if(kind[k]&&id[k])return GY_MUS[id[k]-1]}return''}
 let GY_HITD=null;
 
 /* ---------- Gym: the room (isometric, 16-bit pixels) ---------- */
