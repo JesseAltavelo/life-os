@@ -233,11 +233,11 @@ function gyBodyDraw(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const x=st.mus[m];r
 let GY_HITD=null;
 
 /* ---------- Gym: the room (isometric, 16-bit pixels) ---------- */
-const GY_W=480,GY_H=352;let GY_O=[240,120],GY_U=14,GY_N=10,GY_SC=false;
-// The room grows with the location: 7 x 7 tiles in the garage up to 12 x 12. Every size uses the same pixel scale (14 px per tile),
+const GY_W=576,GY_H=424;let GY_O=[288,140],GY_U=18,GY_N=10,GY_SC=false;
+// The room grows with the location: 7 x 7 tiles in the garage up to 12 x 12. Every size uses the same pixel scale (18 px per tile),
 // so the pack sprites always have the same size; smaller rooms simply sit smaller in the scene.
 const GY_NS=[7,7,8,8,9,9,10,10,11,11,12,12,12];
-function gySize(loc){GY_N=GY_NS[loc]||7;GY_U=14;GY_O=[240,Math.round(176-((GY_N+2)*GY_U+20-6*GY_U)/2)]}
+function gySize(loc){GY_N=GY_NS[loc]||7;GY_U=18;GY_O=[288,Math.round(212-((GY_N+2)*GY_U+1.4*GY_U-6*GY_U)/2)]}
 // Walls, floor, ground and props are designed on a 10 x 10 plan; with GY_SC on, gyP stretches that plan to the room size.
 // Values above 10 (the ground around the building) keep their distance from the wall.
 const gySc=v=>!GY_SC||v<=0?v:v<=10?v*GY_N/10:GY_N+(v-10);
@@ -271,14 +271,14 @@ function gyFloorDraw(c,fi){const f=GY_FLOORS[fi]||GY_FLOORS[0];for(let i=0;i<10;
 // Zones: strength along the right wall, cardio along the left wall, cable machines at the back, functional training in front,
 // lockers in the back corner, sci-fi machines in the biggest rooms.
 const GY_MACH=[
- {n:'Yoga mat',p:40,need:7,at:[3.4,5],spr:'yoga_mat'},{n:'Dumbbell rack',p:60,need:7,at:[3,1],spr:'dumbbell_rack'},{n:'Flat bench',p:80,need:7,at:[3.2,3],spr:'weight_bench'},
- {n:'Kettlebells',p:100,need:7,at:[4.8,6],fn:'kb'},{n:'Plant',p:130,need:7,at:[6.2,6.2],fn:'plant',corner:1},{n:'Lockers',p:160,need:7,at:[1,1],spr:'lockers'},
- {n:'Power rack',p:200,need:7,at:[5.4,1.2],spr:'power_rack'},{n:'Plate tree',p:240,need:8,at:[6.6,2.6],spr:'plate_tree'},{n:'Treadmill',p:280,need:8,at:[1,3.8],spr:'treadmill'},
- {n:'Pull-up station',p:330,need:8,at:[6.4,5.6],spr:'pull_up_bar'},{n:'Lat pulldown',p:380,need:9,at:[7.6,1.1],spr:'lat_pulldown'},{n:'Exercise bike',p:440,need:8,at:[1,6],spr:'exercise_bike'},
- {n:'Punching bag',p:500,need:9,at:[7.8,6.6],spr:'punching_bag'},{n:'Rowing machine',p:570,need:9,at:[4.2,7.8],spr:'rowing_machine'},{n:'Leg press',p:650,need:10,at:[8.4,3.8],spr:'leg_press'},
- {n:'Plyo box',p:740,need:10,at:[6.2,8.6],spr:'plyo_box'},{n:'Cable crossover',p:840,need:11,at:[10,1.3],spr:'cable_crossover'},{n:'Elliptical',p:950,need:11,at:[1,9],spr:'elliptical'},
- {n:'O2 altitude chamber',p:1100,need:11,at:[10,4.4],fn:'o2'},{n:'Cryo pod',p:1250,need:11,at:[10,7],fn:'cryo'},{n:'VR bike',p:1450,need:12,at:[10.4,9.4],spr:'exercise_bike',tint:'#ff0044'},
- {n:'Robot spotter',p:1650,need:12,at:[5.2,3.6],spr:'robot'},{n:'Hologram coach',p:1900,need:12,at:[8.2,10.4],fn:'holo'},{n:'Anti-gravity treadmill',p:2200,need:12,at:[6.4,10.6],fn:'ag'}];
+ {n:'Yoga mat',p:40,need:7,at:[2.4,4.4],spr:'yoga_mat'},{n:'Dumbbell rack',p:60,need:7,at:[3.4,.9],spr:'dumbbell_rack'},{n:'Flat bench',p:80,need:7,at:[5.8,3.4],spr:'weight_bench'},
+ {n:'Kettlebells',p:100,need:7,at:[3,6.4],fn:'kb'},{n:'Plant',p:130,need:7,at:[6.2,6.2],fn:'plant',corner:1},{n:'Lockers',p:160,need:7,at:[1,1],spr:'lockers'},
+ {n:'Power rack',p:200,need:7,at:[5.8,1.3],spr:'power_rack'},{n:'Plate tree',p:240,need:8,at:[4,3],spr:'plate_tree'},{n:'Treadmill',p:280,need:8,at:[1,3],spr:'treadmill'},
+ {n:'Pull-up station',p:330,need:8,at:[5.4,5.7],spr:'pull_up_bar'},{n:'Lat pulldown',p:380,need:9,at:[8,1.2],spr:'lat_pulldown'},{n:'Exercise bike',p:440,need:9,at:[1,7.4],spr:'exercise_bike'},
+ {n:'Punching bag',p:500,need:9,at:[7.5,4.7],spr:'punching_bag'},{n:'Rowing machine',p:570,need:9,at:[5,8],spr:'rowing_machine'},{n:'Leg press',p:650,need:10,at:[8.4,6.9],spr:'leg_press'},
+ {n:'Plyo box',p:740,need:10,at:[3,9],spr:'s_plyo_box'},{n:'Cable crossover',p:840,need:11,at:[9.9,1.4],spr:'cable_crossover'},{n:'Elliptical',p:950,need:11,at:[1,9.8],spr:'elliptical'},
+ {n:'O2 altitude chamber',p:1100,need:11,at:[10,4.2],fn:'o2'},{n:'Cryo pod',p:1250,need:11,at:[10,8.8],fn:'cryo'},{n:'VR bike',p:1450,need:12,at:[6.6,10.8],spr:'exercise_bike',tint:'#ff0044'},
+ {n:'Robot spotter',p:1650,need:12,at:[7.3,3],spr:'robot'},{n:'Hologram coach',p:1900,need:12,at:[9.4,10.8],fn:'holo'},{n:'Anti-gravity treadmill',p:2200,need:12,at:[4.8,11],fn:'ag'}];
 const GY_LIFT=['....hhhh....','...hhhhhh...','...ssssss...','...sesses...','...ssssss...','....ssss....','..SSSSSSSS..','.SSSSSSSSSS.','SSSsSSSSsSSS','SS.sSSSSs.SS','SS..SSSS..SS','ss..ssss..ss','dd..bbbb..dd','....bbbb....','...bb..bb...','...ss..ss...','...ss..ss...','..kkk..kkk..'];
 // One palette for every game canvas: Endesga 32 (a free 32-colour pixel art palette). pxQuant maps a finished canvas onto it.
 const PC={ink:'#181425',night:'#262b44',navy:'#3a4466',slate:'#5a6988',steel:'#8b9bb4',mist:'#c0cbdc',white:'#ffffff',sky:'#0099db',cyan:'#2ce8f5',deep:'#124e89',teal:'#193c3e',pine:'#265c42',green:'#3e8948',lime:'#63c74d',sun:'#fee761',gold:'#feae34',orange:'#f77622',red:'#e43b44',crimson:'#a22633',rust:'#be4a2f',clay:'#d77643',sand:'#ead4aa',tan:'#e4a672',brown:'#b86f50',choc:'#733e39',plum:'#3e2731',wine:'#68386c',pink:'#b55088',rose:'#f6757a',skin:'#e8b796',skin2:'#c28569',hot:'#ff0044'};
@@ -421,8 +421,11 @@ const GY_FN={
  ag(c,x,y){const o=gyImg('treadmill','#2ce8f5'),p=gyP(x,y);if(o)gyDrawSpr(c,o,p[0],p[1]);gyBox(c,x-.9,y-1.2,.3,1.8,2.4,2.2,'rgba(160,240,255,.22)','rgba(110,200,240,.28)','rgba(130,215,245,.25)')}};
 // Found items stand on a wall shelf (the three rarest, at pack size). Trophies stand on a wooden stand in the room.
 function gyShelves(c){let st;try{st=gyStats()}catch(e){return}
+ // Found items: the three rarest on the left-wall shelf above the treadmill.
  const own=Object.keys(st.col).map(Number).sort((p,q)=>GY_COL[q][1]-GY_COL[p][1]||p-q).slice(0,3);
- if(own.length){gyBox(c,0,1.4,4.3,.55,5,.18,PC.sand,PC.tan,PC.brown);own.forEach((ci,k)=>{const x=GY_COL[ci],o=gyImg(x[2],x[3]?'#feae34':'');if(!o)return;const p=gyP(.3,2.3+k*1.7,4.48);gyDrawSpr(c,o,p[0],p[1])})}}
+ if(own.length){gyBox(c,0,2.1,4.2,.55,4.2,.18,PC.sand,PC.tan,PC.brown);own.forEach((ci,k)=>{const x=GY_COL[ci],o=gyImg(x[2],x[3]?'#feae34':'');if(!o)return;const p=gyP(.3,2.8+k*1.4,4.38);gyDrawSpr(c,o,p[0],p[1])})}
+ // Trophies: the three newest cups on the right-wall shelf above the dumbbell rack.
+ if(st.tro){gyBox(c,2,0,4.3,2.9,.55,.18,PC.sand,PC.tan,PC.brown);const first=Math.max(0,st.tro-3);for(let i=first;i<st.tro;i++){const k=i-first,p=gyP(2.5+k*.95,.3,4.48),[g,G]=gyCupCol(i);GY_CUP.forEach((r,j)=>[...r].forEach((ch,q)=>{const col=ch==='g'?g:ch==='G'?G:ch==='b'?PC.choc:null;if(col)pxF(c,p[0]-9+q*2,p[1]-22+j*2,2,2,col)}))}}}
 function gyTrophyStand(c,x,y){let st;try{st=gyStats()}catch(e){return}if(!st.tro)return;gyBox(c,x-.7,y-.45,0,1.4,.9,.55,PC.brown,PC.choc,PC.plum);gyBox(c,x-.72,y-.47,.55,1.44,.94,.08,PC.tan,PC.brown,PC.choc);
  const first=Math.max(0,st.tro-3);for(let i=first;i<st.tro;i++){const k=i-first,p=gyP(x-.45+k*.45,y+.05,.63),[g,G]=gyCupCol(i);GY_CUP.forEach((r,j)=>[...r].forEach((ch,q)=>{const col=ch==='g'?g:ch==='G'?G:ch==='b'?PC.choc:null;if(col)pxF(c,p[0]-9+q*2,p[1]-22+j*2,2,2,col)}))}}
 // Each machine gets a 1-pixel dark outline, like a hand-made sprite.
@@ -433,13 +436,13 @@ const gyLocNeed=i=>Math.min(GY_MACH.length,i*2);
 const gyNeedN=m=>m.need||7;
 const gyLocFor=n=>GY_NS.findIndex(v=>v>=n);
 function gyRoom(cv,g){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,GY_W,GY_H);const li=g.loc||0,L=GY_LOC[li]||GY_LOC[0];gySize(li);
- // background scenes are drawn on a 240 x 176 plan and doubled
- c.setTransform(2,0,0,2,0,0);L.bg(c);c.setTransform(1,0,0,1,0,0);
+ // background scenes are drawn on a 240 x 176 plan at 3x; the middle of it fills the canvas
+ c.setTransform(3,0,0,3,-72,-52);L.bg(c);c.setTransform(1,0,0,1,0,0);
  GY_SC=true;gyGround(c,li);gyFloorDraw(c,g.f||0);gyWallDraw(c,g.w||0);
  gyQR(c,5.6,9.2,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(6.05,0,4.75);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*3,s0[1]+Math.round(k*1.5)+j*2,3,2,'#ffd166')}}));ci+=4});
  GY_SC=false;pxQuant(c,GY_W,GY_H);gyShelves(c);
  const N=GY_N,own=GY_MACH.slice(0,g.m||0).filter(m=>gyNeedN(m)<=N),mat=own.find(m=>m.n==='Yoga mat'),lp=mat?[mat.at[0]+.2,mat.at[1]+.1]:[N*.5,N*.62],ts=[N*.18+.6,N-.7];
- const pos=m=>m.corner?[N-.8,N-.8]:m.at,items=own.map(m=>({z:pos(m)[0]+pos(m)[1],m,at:pos(m)}));items.push({z:lp[0]+lp[1]+.01,lift:1});items.push({z:ts[0]+ts[1],tro:1});
+ const pos=m=>m.corner?[N-.8,N-.8]:m.at,items=own.map(m=>({z:pos(m)[0]+pos(m)[1],m,at:pos(m)}));items.push({z:lp[0]+lp[1]+.01,lift:1});
  const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');o.imageSmoothingEnabled=false;
  items.sort((p,q)=>p.z-q.z).forEach(it=>{if(it.lift){const p=gyP(lp[0],lp[1]),s2=gyLifter();pxF(c,Math.round(p[0]-6),Math.round(p[1]),12,2,'rgba(24,20,37,.3)');gyDrawSpr(c,s2,p[0],p[1]);return}
   if(it.tro){gyTrophyStand(c,ts[0],ts[1]);return}const m=it.m;
