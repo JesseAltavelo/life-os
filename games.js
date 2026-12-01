@@ -230,8 +230,14 @@ function gyBodyDraw(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const x=st.mus[m];r
 let GY_HITD=null;
 
 /* ---------- Gym: the room (isometric, 16-bit pixels) ---------- */
-const GY_W=240,GY_H=176,GY_O=[120,56],GY_U=8;
-const gyP=(x,y,z=0)=>[GY_O[0]+(x-y)*GY_U,GY_O[1]+(x+y)*GY_U/2-z*GY_U];
+const GY_W=240,GY_H=176;let GY_O=[120,56],GY_U=8,GY_N=10,GY_SC=false;
+// The room grows with the location: 7 x 7 tiles in the garage up to 12 x 12. The camera zooms out so it always fits.
+const GY_NS=[7,7,8,8,9,9,10,10,11,11,12,12,12];
+function gySize(loc){GY_N=GY_NS[loc]||7;GY_U=Math.min(10,Math.floor(118/(GY_N+4)));GY_O=[120,6*GY_U+6]}
+// Walls, floor, ground and props are designed on a 10 x 10 plan; with GY_SC on, gyP stretches that plan to the room size.
+// Values above 10 (the ground around the building) keep their distance from the wall.
+const gySc=v=>!GY_SC||v<=0?v:v<=10?v*GY_N/10:GY_N+(v-10);
+const gyP=(x,y,z=0)=>{x=gySc(x);y=gySc(y);return[GY_O[0]+(x-y)*GY_U,GY_O[1]+(x+y)*GY_U/2-z*GY_U]};
 function gyBox(c,x,y,z,w,d,h,t,l,r){pxPoly(c,[gyP(x,y+d,z),gyP(x+w,y+d,z),gyP(x+w,y+d,z+h),gyP(x,y+d,z+h)],l);pxPoly(c,[gyP(x+w,y,z),gyP(x+w,y+d,z),gyP(x+w,y+d,z+h),gyP(x+w,y,z+h)],r);pxPoly(c,[gyP(x,y,z+h),gyP(x+w,y,z+h),gyP(x+w,y+d,z+h),gyP(x,y+d,z+h)],t)}
 const gyQL=(c,y0,y1,z0,z1,col)=>pxPoly(c,[gyP(0,y0,z0),gyP(0,y1,z0),gyP(0,y1,z1),gyP(0,y0,z1)],col);// on the left wall (x = 0)
 const gyQR=(c,x0,x1,z0,z1,col)=>pxPoly(c,[gyP(x0,0,z0),gyP(x1,0,z0),gyP(x1,0,z1),gyP(x0,0,z1)],col);// on the right wall (y = 0)
@@ -387,9 +393,9 @@ function gyDeco(c,li){const at=(x,y)=>gyP(x,y),B=(x,y,w,d,h,t)=>gyBox(c,x,y,0,w,
 
 // Found items stand on wall shelves: rarest first, up to 12 (two shelves on the left wall, one on the right).
 function gyShelves(c){let st;try{st=gyStats()}catch(e){return}const wood=[PC.sand,PC.tan,PC.brown];
- // Found items, rarest first, drawn at double size: three on the front-left shelf, two on the back-left shelf.
- const own=Object.keys(st.col).map(Number).sort((p,q)=>GY_COL[q][1]-GY_COL[p][1]||p-q).slice(0,5);
- if(own.length){gyBox(c,0,6.3,4.2,.5,3.5,.16,...wood);const slots=[[.25,6.95,4.36],[.25,8.1,4.36],[.25,9.25,4.36]];if(own.length>3){gyBox(c,0,.3,4.2,.5,2.2,.16,...wood);slots.push([.25,.85,4.36],[.25,2,4.36])}
+ // Found items, rarest first, drawn at double size: the three rarest on the shelf above the pull-up bar.
+ const own=Object.keys(st.col).map(Number).sort((p,q)=>GY_COL[q][1]-GY_COL[p][1]||p-q).slice(0,3);
+ if(own.length){gyBox(c,0,.3,4.7,.5,3.4,.16,...wood);const slots=[[.25,.9,4.86],[.25,2.05,4.86],[.25,3.2,4.86]];
   own.forEach((ci,k)=>{const sl=slots[k];if(!sl)return;const p=gyP(...sl),x=GY_COL[ci],a=GY_RAR[x[1]][1],rows=GY_ICO[x[2]]||GY_ICO.cl;rows.forEach((r,j)=>[...r].forEach((ch,i)=>{const col=ch==='a'?a:ch==='b'?PC.ink:ch==='g'?PC.gold:null;if(col)pxF(c,p[0]-6+i*2,p[1]-12+j*2,2,2,col)}))})}
  // Volume trophies: the three newest cups on the right-wall shelf.
  if(st.tro){gyBox(c,.5,0,4.45,3.6,.5,.16,...wood);const first=Math.max(0,st.tro-3);for(let i=first;i<st.tro;i++){const p=gyP(1.1+(i-first)*1.15,.25,4.61),[g,G]=gyCupCol(i);pxSprite(c,p[0]-4,p[1]-11,GY_CUP,{g,G,b:PC.choc})}}}
@@ -398,16 +404,23 @@ let GY_OC=null;
 function gyOutline(o){const im=o.getImageData(0,0,GY_W,GY_H),d=im.data,W=GY_W,H=GY_H,out=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=(y*W+x)*4;if(d[i+3]>40)continue;if(d[i+3-4]>40||d[i+3+4]>40||d[i+3-W*4]>40||d[i+3+W*4]>40)out.push(i)}out.forEach(i=>{d[i]=24;d[i+1]=20;d[i+2]=37;d[i+3]=255});o.putImageData(im,0,0)}
 // Locations need this many machines before you can move there.
 const gyLocNeed=i=>Math.min(GY_MACH.length,i*2);
-function gyRoom(cv,g){const c=cv.getContext('2d');c.clearRect(0,0,GY_W,GY_H);const L=GY_LOC[g.loc||0]||GY_LOC[0];L.bg(c);
- gyGround(c,g.loc||0);
- gyFloorDraw(c,g.f||0);gyWallDraw(c,g.w||0);
- gyQL(c,2.6,6,2.4,5,'#6e5a46');gyQL(c,2.8,5.8,2.6,4.8,'#9fd3f2');gyQL(c,2.8,5.8,3.8,4.8,'#b9e0f6');gyQL(c,4.25,4.35,2.6,4.8,'#6e5a46');
- gyQR(c,4.2,7.8,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(4.6,0,4.85);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*2,s0[1]+k+j,2,1,'#ffd166')}}));ci+=4});
- gyShelves(c);
- const own=GY_MACH.slice(0,g.m||0),items=own.filter(m=>m.wall).map(m=>({z:-1,m})).concat(own.filter(m=>!m.wall).map(m=>({z:m.k[0]+m.k[2]/2+m.k[1]+m.k[3]/2,m})));
- items.push({z:5.9+7.0,lift:1});const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');
- items.sort((a,b)=>a.z-b.z).forEach(it=>{o.clearRect(0,0,GY_W,GY_H);if(it.lift){const p=gyP(5.9,7);pxSprite(o,p[0]-6,p[1]-18,GY_LIFT,{h:PC.choc,s:PC.skin,S:PC.skin2,e:PC.ink,b:PC.deep,k:PC.ink,d:PC.slate})}else it.m.d(o);if(!it.m||!it.m.wall)gyOutline(o);if(it.lift){const p=gyP(5.9,7);pxF(c,p[0]-5,p[1],11,1,'rgba(24,20,37,.35)')}c.drawImage(oc,0,0)});
- const wt=GY_WALLS[g.w||0];gyBox(c,10,0,0,.18,10.18,.3,wt.t,wt.l,wt.r);gyBox(c,0,10,0,10,.18,.3,wt.t,wt.l,wt.r);gyDeco(c,g.loc||0);pxQuant(c,GY_W,GY_H)}
+// Where each machine stands in the room (top-back corner of its footprint). Machines are drawn at their design spot and moved here.
+const GY_AT={'Yoga mat':[2,3.2],'Dumbbell rack':[2.4,.2],'Flat bench':[2.4,1.6],'Kettlebells':[5,4],'Plant':[6,6],'Pull-up bar':[0,.4],'Squat rack':[6,1.6],'Barbell and plates':[6.05,1.1],'Treadmill':[.4,4.4],'Rowing machine':[3,8.2],'Cable tower':[6.9,.2],'Punching bag':[8,4],'Exercise bike':[8,5.4],'Leg press':[7.8,1.8],'Mirror':[2.4,0],'Speaker':[8.4,.2],'Water cooler':[7.2,7.2],'Trophy cabinet':[.3,.2],'O2 altitude chamber':[.3,7.8],'Cryo pod':[9.2,7.6],'VR bike':[10.6,4],'Robot spotter':[11,1.4],'Hologram coach':[8.8,10.2],'Anti-gravity treadmill':[4.6,9.4]};
+const gyAt=m=>GY_AT[m.n]||[m.k[0],m.k[1]];
+// The room size a machine needs: its far edge plus a little space.
+const gyNeedN=m=>{const a=gyAt(m);return Math.ceil(Math.max(a[0]+m.k[2],a[1]+m.k[3])+.2)};
+const gyLocFor=n=>GY_NS.findIndex(v=>v>=n);
+function gyRoom(cv,g){const c=cv.getContext('2d');c.clearRect(0,0,GY_W,GY_H);const li=g.loc||0,L=GY_LOC[li]||GY_LOC[0];gySize(li);L.bg(c);
+ GY_SC=true;gyGround(c,li);gyFloorDraw(c,g.f||0);gyWallDraw(c,g.w||0);
+ gyQL(c,5.4,8.8,2.4,5,'#6e5a46');gyQL(c,5.6,8.6,2.6,4.8,'#9fd3f2');gyQL(c,5.6,8.6,3.8,4.8,'#b9e0f6');gyQL(c,7.05,7.15,2.6,4.8,'#6e5a46');
+ gyQR(c,5.6,9.2,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(6.05,0,4.85);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*2,s0[1]+k+j,2,1,'#ffd166')}}));ci+=4});
+ GY_SC=false;gyShelves(c);
+ const N=GY_N,lp=[N*.5+1,N-1.8],own=GY_MACH.slice(0,g.m||0).filter(m=>gyNeedN(m)<=N);
+ const items=own.map(m=>{const a=gyAt(m);return{z:m.wall?-1:a[0]+m.k[2]/2+a[1]+m.k[3]/2,m,dx:a[0]-m.k[0],dy:a[1]-m.k[1]}});items.push({z:lp[0]+lp[1],lift:1});
+ const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');
+ items.sort((p,q)=>p.z-q.z).forEach(it=>{o.clearRect(0,0,GY_W,GY_H);let ox=0,oy=0;if(it.lift){const p=gyP(lp[0],lp[1]);pxF(c,p[0]-5,p[1],11,1,'rgba(24,20,37,.35)');pxSprite(o,p[0]-6,p[1]-18,GY_LIFT,{h:PC.choc,s:PC.skin,S:PC.skin2,e:PC.ink,b:PC.deep,k:PC.ink,d:PC.slate})}
+  else{it.m.d(o);if(!it.m.wall)gyOutline(o);ox=Math.round((it.dx-it.dy)*GY_U);oy=Math.round((it.dx+it.dy)*GY_U/2)}c.drawImage(oc,ox,oy)});
+ GY_SC=true;const wt=GY_WALLS[g.w||0];gyBox(c,10,0,0,.18,10.18,.3,wt.t,wt.l,wt.r);gyBox(c,0,10,0,10,.18,.3,wt.t,wt.l,wt.r);gyDeco(c,li);GY_SC=false;pxQuant(c,GY_W,GY_H)}
 
 /* ---------- Gym: state, coins and screens ---------- */
 const gyG=()=>{if(!S.gy||typeof S.gy!=='object')S.gy={m:0,w:0,f:0,loc:0,sp:0};return S.gy};
@@ -453,11 +466,11 @@ function gyWinCard(){const w=S.gwin;if(!w)return'';if(!w.shown){w.shown=1;setTim
 function gyTrainCard(){const st=gyStats(),g=gyG(),L=GY_LOC[g.loc||0],m=GY_MACH[g.m||0];setTimeout(gyPaint,0);
  return gyWinCard()+`<div class=card style="padding:10px"><div style="display:flex;justify-content:space-between;font:500 13px var(--mono);color:var(--t2);margin-bottom:6px"><span>Your gym · ${L.n}</span><span style="display:flex;align-items:center;gap:4px">${ic('coin',14)} ${r0(st.coins)}</span></div>
  <a href="#/gym" style="display:block"><canvas id=gyt width=${GY_W} height=${GY_H} style="width:100%;image-rendering:pixelated;border-radius:8px;display:block"></canvas></a>
- <div style="display:flex;align-items:center;gap:10px;margin-top:8px"><span style="flex:1;min-width:0"><small style="margin:0">Body level ${st.body} · ${g.m||0}/${GY_MACH.length} machines</small><b style="font-weight:500;display:block">${m?'Next: '+m.n:'Every machine owned'}</b></span>${m?`<button class="btn ${st.coins>=m.p?'pri':''}" data-a=gybuy data-v=m ${st.coins>=m.p?'':'disabled'} style="margin:0;white-space:nowrap">${ic('coin',14)} ${r0(m.p)}</button>`:''}<a class=btn href="#/gym" style="margin:0">Open</a></div></div>`}
+ <div style="display:flex;align-items:center;gap:10px;margin-top:8px"><span style="flex:1;min-width:0"><small style="margin:0">Body level ${st.body} · ${g.m||0}/${GY_MACH.length} machines</small><b style="font-weight:500;display:block">${m?'Next: '+m.n:'Every machine owned'}</b></span>${m?(gyNeedN(m)>(GY_NS[g.loc||0]||7)?`<small style="margin:0;white-space:nowrap">needs a bigger gym</small>`:`<button class="btn ${st.coins>=m.p?'pri':''}" data-a=gybuy data-v=m ${st.coins>=m.p?'':'disabled'} style="margin:0;white-space:nowrap">${ic('coin',14)} ${r0(m.p)}</button>`):''}<a class=btn href="#/gym" style="margin:0">Open</a></div></div>`}
 
 function gyShop(st,g){const row=(lbl,name,price,kind,ok,why)=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--hl)"><span style="flex:1;min-width:0"><small style="margin:0">${lbl}</small><b style="font-weight:500;display:block">${name}</b>${why?`<small style="margin:0">${why}</small>`:''}</span>${price==null?`<small style="margin:0">All done</small>`:`<button class="btn ${ok?'pri':''}" data-a=gybuy data-v=${kind} ${ok?'':'disabled'} style="margin:0;white-space:nowrap">${ic('coin',14)} ${r0(price)}</button>`}</div>`;
- const m=GY_MACH[g.m||0],w=GY_WALLS[(g.w||0)+1],f=GY_FLOORS[(g.f||0)+1],li=(g.loc||0)+1,l=GY_LOC[li],need=l?gyLocNeed(li):0;
- return`<div class=card style="padding:6px 14px">${row('Next machine',m?m.n:'Every machine',m?m.p:null,'m',m&&st.coins>=m.p)}${row('Walls',w?GY_WALLS[g.w||0].n+' → '+w.n:GY_WALLS[g.w||0].n,w?w.p:null,'w',w&&st.coins>=w.p)}${row('Floor',f?GY_FLOORS[g.f||0].n+' → '+f.n:GY_FLOORS[g.f||0].n,f?f.p:null,'f',f&&st.coins>=f.p)}${row('Move the gym',l?'To '+l.n:'You reached deep space',l?l.p:null,'loc',l&&st.coins>=l.p&&(g.m||0)>=need,l&&(g.m||0)<need?`Needs ${need} machines (you have ${g.m||0})`:'')}</div>`}
+ const m=GY_MACH[g.m||0],mN=m?gyNeedN(m):0,mFit=!m||mN<=(GY_NS[g.loc||0]||7),w=GY_WALLS[(g.w||0)+1],f=GY_FLOORS[(g.f||0)+1],li=(g.loc||0)+1,l=GY_LOC[li],need=l?gyLocNeed(li):0;
+ return`<div class=card style="padding:6px 14px">${row('Next machine',m?m.n:'Every machine',m?m.p:null,'m',m&&mFit&&st.coins>=m.p,m&&!mFit?`Needs a bigger gym (${mN} × ${mN}): move to ${GY_LOC[gyLocFor(mN)].n}`:'')}${row('Walls',w?GY_WALLS[g.w||0].n+' → '+w.n:GY_WALLS[g.w||0].n,w?w.p:null,'w',w&&st.coins>=w.p)}${row('Floor',f?GY_FLOORS[g.f||0].n+' → '+f.n:GY_FLOORS[g.f||0].n,f?f.p:null,'f',f&&st.coins>=f.p)}${row('Move the gym',l?'To '+l.n+' · room '+GY_NS[li]+' × '+GY_NS[li]:'You reached deep space',l?l.p:null,'loc',l&&st.coins>=l.p&&(g.m||0)>=need,l&&(g.m||0)<need?`Needs ${need} machines (you have ${g.m||0})`:'')}</div>`}
 function gyMusDetail(st,k){const m=st.mus[k],sh=m.l?gyShade(m.r,m.f):[192,203,220];
  const head=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-weight:500;font-size:17px">${GY_MN[k]}</b><span style="font:500 13px var(--mono)">${m.l?'level '+m.l+' · '+GY_RANK[m.r]:'not rated yet'}</span></div>${m.l?`<div class=bar style="height:8px;margin:6px 0"><i style="width:${Math.round(m.f*100)}%;background:rgb(${sh})"></i></div>`:''}`;
  if(!m.list.length)return head+`<small style="display:block">No exercise in your templates has this as a main muscle.</small><small style="display:block;margin:0">This week: ${st.wkD[k]} direct + ${st.wkI[k]} indirect sets</small>`;
@@ -468,7 +481,7 @@ function vGym(){const st=gyStats(),g=gyG(),sel=S.gsel||'',L=GY_LOC[g.loc||0],vw=
  const musRows=GY_MUS.map(k=>[k,st.mus[k]]).sort((a,b)=>b[1].l-a[1].l).map(([k,m])=>{const sh=vw==='w'?gyWkCol(st,k):m.l?gyShade(m.r,m.f):[192,203,220];return`<button data-a=gysel data-v=${k} style="all:unset;display:flex;width:100%;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hl);cursor:pointer;${sel===k?'font-weight:600':''}"><i style="width:12px;height:12px;border-radius:3px;background:rgb(${sh});flex:none"></i><span style="flex:1">${GY_MN[k]}</span><small style="margin:0;font-family:var(--mono)">${vw==='w'?st.wkD[k]+' + '+st.wkI[k]+' indirect':m.l?'lv '+m.l+' · '+GY_RANK[m.r]:'-'}</small></button>`}).join('');
  const own=Object.keys(st.col).length;
  return`<a href="#/train">‹ Train</a><h1>Gym</h1>`+gyWinCard()
- +`<div class=card style="padding:10px"><div style="display:flex;justify-content:space-between;font:500 13px var(--mono);color:var(--t2);margin-bottom:6px"><span>${L.n} · ${(g.loc||0)+1} of ${GY_LOC.length}</span><span style="display:flex;align-items:center;gap:4px">${ic('coin',14)} ${r0(st.coins)}</span></div><canvas id=gyr width=${GY_W} height=${GY_H} style="width:100%;image-rendering:pixelated;border-radius:8px;display:block"></canvas></div>`
+ +`<div class=card style="padding:10px"><div style="display:flex;justify-content:space-between;font:500 13px var(--mono);color:var(--t2);margin-bottom:6px"><span>${L.n} · ${(g.loc||0)+1} of ${GY_LOC.length} · room ${GY_NS[g.loc||0]}×${GY_NS[g.loc||0]}</span><span style="display:flex;align-items:center;gap:4px">${ic('coin',14)} ${r0(st.coins)}</span></div><canvas id=gyr width=${GY_W} height=${GY_H} style="width:100%;image-rendering:pixelated;border-radius:8px;display:block"></canvas></div>`
  +gyShop(st,g)
  +secH('user','Your body',`<small style="margin:0">body level ${st.body}</small>`)
  +`<div class=card style="padding:10px">${seg([['s','Strength'],['w','This week']],vw,'gyvw')}<canvas id=gyb width=148 height=132 style="width:100%;display:block;cursor:pointer;margin-top:6px;image-rendering:pixelated"></canvas>
@@ -486,7 +499,7 @@ const gyWkCol=(st,m)=>{const n=st.wkD[m]+st.wkI[m]/2;return n>=10?[38,92,66]:n>=
 function gyBodyWeek(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>gyWkCol(st,m)),sel)}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='gyb'){const k=gyBodyHit(e.target,e);S.gsel=k&&k!==S.gsel?k:'';save();go()}});
 function gyBuy(kind){const st=gyStats(),g=gyG();let p=null;
- if(kind==='m'){const m=GY_MACH[g.m||0];if(!m||st.coins<m.p)return false;p=m.p;g.m=(g.m||0)+1}
+ if(kind==='m'){const m=GY_MACH[g.m||0];if(!m||st.coins<m.p||gyNeedN(m)>(GY_NS[g.loc||0]||7))return false;p=m.p;g.m=(g.m||0)+1}
  else if(kind==='w'){const w=GY_WALLS[(g.w||0)+1];if(!w||st.coins<w.p)return false;p=w.p;g.w=(g.w||0)+1}
  else if(kind==='f'){const f=GY_FLOORS[(g.f||0)+1];if(!f||st.coins<f.p)return false;p=f.p;g.f=(g.f||0)+1}
  else if(kind==='loc'){const i=(g.loc||0)+1,l=GY_LOC[i];if(!l||st.coins<l.p||(g.m||0)<gyLocNeed(i))return false;p=l.p;g.loc=i}
