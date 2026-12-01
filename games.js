@@ -23,18 +23,21 @@ const GY_RANK=['Untrained','Beginner','Novice','Intermediate','Advanced','Elite'
 const GY_RC=[['#c0cbdc','#c0cbdc','#8b9bb4'],['#2ce8f5','#0099db','#124e89'],['#63c74d','#3e8948','#265c42'],['#fee761','#feae34','#f77622'],['#f6757a','#e43b44','#a22633'],['#b55088','#68386c','#3e2731']];
 // Strength Level standards for men at 80 kg bodyweight (strengthlevel.com, read 1 Dec 2026): beginner, novice, intermediate, advanced, elite.
 // Types: d = kg per dumbbell, b = kg barbell or machine total, r = bodyweight reps, w = bodyweight plus added kg against the machine standard.
-// Other bodyweights scale linearly. A name without "barbell" counts as dumbbell for RDLs, because the templates are dumbbell-based.
+// Other bodyweights scale linearly. An RDL counts as barbell unless the name says dumbbell or DB.
 const GY_STD=[
  [/rear.?delt|reverse fl/i,'d',[3,9,17,29,42],'rdelt traps','Dumbbell reverse fly'],
  [/face ?pull/i,'b',[15,29,47,69,95],'rdelt traps','Face pull'],
  [/(db|dumbbell|seated).*(shoulder|overhead) press|(shoulder|overhead) press.*(db|dumbbell)|arnold/i,'d',[15,22,31,42,54],'shoulders triceps','Dumbbell shoulder press'],
  [/overhead press|\bohp\b|military|shoulder press/i,'b',[33,46,62,81,101],'shoulders triceps','Shoulder press'],
  [/chest.?supported|incline.*row|row.*incline/i,'d',[14,24,37,53,71],'lats traps rdelt biceps','Chest-supported dumbbell row'],
+ [/chest press|machine press/i,'b',[39,61,89,123,160],'chest shoulders triceps','Chest press'],
+ [/(overhead|rope).*(tricep|extension)|tricep.*(overhead|rope)/i,'b',[14,26,43,64,87],'triceps','Cable overhead tricep extension'],
  [/incline/i,'d',[22,29,39,50,62],'chest shoulders triceps','Incline dumbbell bench press'],
  [/(db|dumbbell).*(press|bench)|(flat|chest).*(db|dumbbell)/i,'d',[19,28,40,53,68],'chest shoulders triceps','Dumbbell bench press'],
  [/bench/i,'b',[56,75,98,124,151],'chest shoulders triceps','Bench press'],
  [/lateral raise|side raise/i,'d',[5,10,16,25,34],'shoulders','Dumbbell lateral raise'],
  [/hammer/i,'d',[11,16,24,33,42],'biceps forearms','Hammer curl'],
+ [/seated leg curl/i,'b',[39,58,83,112,144],'hams','Seated leg curl'],
  [/leg curl|hamstring curl/i,'b',[30,46,66,90,116],'hams','Lying leg curl'],
  [/curl/i,'d',[8,14,22,32,42],'biceps forearms','Dumbbell curl'],
  [/push-?down/i,'b',[22,36,56,80,107],'triceps','Tricep pushdown'],
@@ -51,11 +54,13 @@ const GY_STD=[
  [/goblet/i,'d',[15,26,41,59,80],'quads glutes','Goblet squat'],
  [/leg press/i,'b',[109,162,230,309,395],'quads glutes','Sled leg press'],
  [/leg extension/i,'b',[48,72,103,140,180],'quads','Leg extension'],
- [/barbell.*(romanian|rdl)|(romanian|rdl).*barbell/i,'b',[65,92,125,163,203],'hams glutes lowback','Romanian deadlift'],
- [/romanian|\brdl\b/i,'d',[19,30,44,61,79],'hams glutes lowback','Dumbbell Romanian deadlift'],
+ [/(db|dumbbell).*(romanian|rdl)|(romanian|rdl).*(db|dumbbell)/i,'d',[19,30,44,61,79],'hams glutes lowback','Dumbbell Romanian deadlift'],
+ [/romanian|\brdl\b/i,'b',[65,92,125,163,203],'hams glutes lowback','Romanian deadlift'],
  [/hip thrust|glute bridge/i,'b',[56,96,149,213,285],'glutes hams','Hip thrust'],
  [/deadlift/i,'b',[89,119,155,196,239],'hams glutes lowback traps','Deadlift'],
+ [/hack squat/i,'b',[63,102,152,213,280],'quads glutes lowback','Hack squat'],
  [/squat/i,'b',[75,101,132,168,206],'quads glutes','Squat'],
+ [/standing calf|machine calf|calf raise machine|seated calf/i,'b',[49,88,141,207,282],'calves','Machine calf raise'],
  [/calf/i,'w',[49,88,141,207,282],'calves','Machine calf raise'],
  [/leg raise|knee raise|toes to bar/i,'r',[1,9,17,28,38],'abs','Hanging leg raise'],
  [/\bdips?\b/i,'r',[3,10,20,31,42],'triceps chest','Dips'],
@@ -66,9 +71,11 @@ const GY_STD=[
  [/front raise/i,null,null,'shoulders',''],
  [/wrist|farmer/i,null,null,'forearms traps','']];
 let GY_TM=null,GY_TMK='';
-function gyTagMap(){const k=(S.cfg&&S.cfg.tpl)||'';if(GY_TM&&GY_TMK===k)return GY_TM;const o={};Object.values(tpls()).forEach(a=>a.forEach(e=>{if(e.m){const m=e.m.split(/[ ,]+/).filter(x=>GY_MN[x]);if(m.length)o[e.n.toLowerCase()]=m}}));GY_TM=o;GY_TMK=k;return o}
+// Template muscle field: main muscles, then "/", then helpers. Example: "quads glutes / lowback". Without "/" only the first is main.
+function gyTagMap(){const k=(S.cfg&&S.cfg.tpl)||'';if(GY_TM&&GY_TMK===k)return GY_TM;const o={};Object.values(tpls()).forEach(a=>a.forEach(e=>{if(e.m){const[mp,hp]=e.m.includes('/')?e.m.split('/'):[e.m.split(/[ ,]+/).filter(Boolean)[0]||'',e.m.split(/[ ,]+/).filter(Boolean).slice(1).join(' ')];const mn=mp.split(/[ ,]+/).filter(x=>GY_MN[x]),hl=(hp||'').split(/[ ,]+/).filter(x=>GY_MN[x]&&!mn.includes(x));if(mn.length||hl.length)o[e.n.toLowerCase()]={m:mn.concat(hl),n:Math.max(1,mn.length)}}}));GY_TM=o;GY_TMK=k;return o}
 function gyStd(n){return GY_STD.find(x=>x[0].test(String(n)))||null}
-function gyMus(n){const t=gyTagMap()[String(n).toLowerCase()];if(t)return t;const s=gyStd(n);return s?s[3].split(' '):[]}
+function gyMus(n){const t=gyTagMap()[String(n).toLowerCase()];if(t)return t.m;const s=gyStd(n);return s?s[3].split(' '):[]}
+function gyMainN(n){const t=gyTagMap()[String(n).toLowerCase()];return t?t.n:1}
 const gyBW=()=>{const l=typeof bwLast==='function'?bwLast():null;return l&&+l.v>30?+l.v:80};
 function gyThr(sd,bw){return sd[1]==='r'?sd[2].map(r=>bw*(1+r/30)):sd[2].map(k=>k*bw/80)}
 function gyLoad(sd,w,bw){w=num(w);return sd&&(sd[1]==='r'||sd[1]==='w')?bw+w:w}
@@ -97,14 +104,43 @@ function gyStats(){const bw=gyBW(),L=S.log||[],k=L.length+'|'+bw+'|'+((S.cfg&&S.
   sets+=ls;if(l.co!=null)coins+=l.co;else legacy+=ls*5});
  Object.values(ex).forEach(x=>{const sd=gyStd(x.n);x.sd=sd&&sd[1]?sd:null;x.mus=gyMus(x.n);x.lv=x.sd?gyLevel(x.b,gyThr(x.sd,bw)):{l:0,r:0,f:0}});
  const mus={};GY_MUS.forEach(m=>mus[m]={l:0,r:0,f:0,ex:null,any:false});
- Object.values(ex).forEach(x=>x.mus.forEach((m,i)=>{if(!mus[m])return;mus[m].any=true;if(!x.sd)return;const l=i?Math.max(1,x.lv.l-8):x.lv.l;if(l>mus[m].l){const T=gyThr(x.sd,bw);let r=Math.min(5,Math.floor((l-1)/30));const f=((l-1)%30)/30;mus[m]={l,r,f,ex:x,any:true,T}}}));
- const ws=weekStart(D()),wk={};GY_MUS.forEach(m=>wk[m]=0);L.filter(l=>l.date>=ws).forEach(l=>(l.ex||[]).forEach(e=>gyMus(e.n).forEach((m,i)=>{if(wk[m]!=null)wk[m]+=i?(e.s||[]).length/2:(e.s||[]).length})));
+ Object.values(ex).forEach(x=>{const mn=gyMainN(x.n);x.mus.forEach((m,i)=>{if(!mus[m])return;mus[m].any=true;if(!x.sd)return;const l=i>=mn?Math.max(1,x.lv.l-8):x.lv.l;if(l>mus[m].l){const T=gyThr(x.sd,bw);let r=Math.min(5,Math.floor((l-1)/30));const f=((l-1)%30)/30;mus[m]={l,r,f,ex:x,any:true,T}}})});
+ const ws=weekStart(D()),wk={};GY_MUS.forEach(m=>wk[m]=0);L.filter(l=>l.date>=ws).forEach(l=>(l.ex||[]).forEach(e=>{const mn=gyMainN(e.n);gyMus(e.n).forEach((m,i)=>{if(wk[m]!=null)wk[m]+=i>=mn?(e.s||[]).length/2:(e.s||[]).length})}));
  const fl=flows();(S.fl||[]).forEach(f=>{if(f.co!=null)coins+=f.co;else legacy+=Math.round((fl[f.n]||[]).reduce((a,x)=>a+x[1],0)/60)})
  const col={};L.forEach((l,i)=>{const d=gyDrop(l,i);col[d]=(col[d]||0)+1});
  const dup=Object.values(col).reduce((a,n)=>a+(n-1),0);
  const g=S.gy||{},earned=coins+legacy+dup*15,bal=earned-(g.sp||0);
  const tr=Object.values(mus),body=Math.round(tr.reduce((a,m)=>a+m.l,0)/tr.length);
  GY_ST={ex,mus,wk,vol,sets,coins:bal,earned,legacy,col,body,bw};GY_STK=k;return GY_ST}
+
+/* ---------- Training split: Upper/Lower (Jesse, 1 Dec 2026) ---------- */
+const UL_TPL=`# Upper
+Incline dumbbell press|3|6-10|120|chest / shoulders triceps
+Chest-supported row|3|8-10|120|lats traps / rdelt biceps
+Machine chest press|3|8-12|120|chest / shoulders triceps
+Lat pulldown|3|8-12|120|lats / biceps
+Lateral raise|3|12-15|90|shoulders /
+Overhead rope triceps extension|3|10-12|90|triceps /
+Dumbbell curl|3|10-12|90|biceps /
+Face pull|2|15-20|90|rdelt / traps
+# Lower
+Hack squat|3|6-10|180|quads glutes / lowback
+Romanian deadlift|3|8-10|120|hams glutes / lowback
+Leg press|2|10-12|120|quads glutes /
+Seated leg curl|3|10-12|90|hams /
+Leg extension|2|12-15|90|quads /
+Standing calf raise|4|8-15|90|calves /
+Hanging leg raise|3|10-15|90|abs /`;
+// One-time switch to Upper/Lower. The training days come from your synced calendar: weekdays with an "Upper" or "Lower" event.
+// Waits until the calendar has such events. Old templates are kept in S.cfg.tplOld.
+function ulSplit(){if(S.ul1)return;const now=Date.now(),days={};((S.gcal||{}).evs||[]).filter(x=>x.s>now-8*864e5&&x.s<now+21*864e5).forEach(x=>{const t=String(x.t||''),k=/\bupper\b/i.test(t)?'Upper':/\blower\b/i.test(t)?'Lower':null;if(k){const d=new Date(x.s).getDay()||7;days[d]=k}});
+ if(!Object.keys(days).length)return;const c=S.cfg,old=Object.keys(tpls());c.tplOld=c.tpl;c.tpl=UL_TPL;
+ c.themes=c.themes.split('\n').map(l=>{const p=l.split('|'),d=+p[0];if(!(d>=1&&d<=7))return l;if(days[d])p[3]=days[d];else if(old.includes((p[3]||'').trim())||/^(push|pull|legs|upper|lower)$/i.test((p[3]||'').trim()))p[3]='Rest';return p.join('|')}).join('\n');
+ let F=c.flows||'';if(!/# Mobility: Lower/.test(F))F=F.replace('# Mobility: Legs','# Mobility: Lower');if(!/# Mobility: Upper/.test(F))F=F.replace('# Mobility: Push','# Mobility: Upper');c.flows=F;
+ if(c.wk)c.wk=c.wk.replace(/^((?:Lift|Gym) sessions)\|\d+\|\d+/m,'$1|4|3');
+ const b=S.bind||{};Object.keys(b).forEach(k=>{if(/^gym:(push|pull|legs)$/i.test(b[k]||''))delete b[k]});
+ S.ul1={at:D(),days};GY_TM=null;GY_ST=null;save()}
+setTimeout(()=>{try{ulSplit()}catch(e){}},0);
 
 /* ---------- Gym: collectibles ---------- */
 const GY_COL=[['Lifting chalk',0,'cl'],['Gym towel',0,'tw'],['Shaker bottle',0,'sh'],['Wrist wraps',0,'ww'],['Resistance band',0,'rb'],['Jump rope',0,'jr'],['Foam roller',0,'fr'],['Sweatband',0,'sb'],['Water jug',0,'wj'],['Gym bag',0,'gb'],['Lifting gloves',0,'lg'],['Knee sleeves',0,'ks'],
@@ -369,9 +405,9 @@ function gyAfterFinish(a,b4){const l=S.log[S.log.length-1];if(!l)return;GY_ST=nu
  S.gwin={co:l.co,v,n,prs,ups,lv,drop,dup,at:Date.now()};chime([523,659,784,1047])}
 function gyPRcheck(n,w,r){const a=S.active;if(!a)return;a.prt=a.prt||{};if(a.prt[n])return;const st=gyStats(),x=st.ex[n],sd=gyStd(n),v=gyE1(sd,w,r,st.bw);if(x&&x.b&&v>x.b*1.0001){a.prt[n]=1;gyToast('New record: '+n+' · '+(num(w)?num(w)+' kg × ':'')+r);chime([659,784,1047,1319]);try{confetti(true)}catch(e){}}}
 function gyFlowCoins(R){if(!R||!R.steps)return 0;const sk=R.sk||{};return Math.round(R.steps.reduce((a,s,i)=>a+(sk[i]?0:s[1]),0)/60*2)}
-function gySetTag(n,list){const L=String(S.cfg.tpl||'').split('\n').map(l=>{if(!l.trim()||l.trim()[0]==='#')return l;const f=l.split('|');if(f[0].trim().toLowerCase()!==n.toLowerCase())return l;while(f.length<4)f.push(['','3','8-12','90'][f.length]);f[4]=list.join(' ');return f.join('|')});S.cfg.tpl=L.join('\n');GY_TM=null;GY_ST=null}
+function gySetTag(n,mains,helps){const list=[mains.join(' ')].concat(helps.length?['/ '+helps.join(' ')]:[]);if(!helps.length&&mains.length)list[0]+=' /';const L=String(S.cfg.tpl||'').split('\n').map(l=>{if(!l.trim()||l.trim()[0]==='#')return l;const f=l.split('|');if(f[0].trim().toLowerCase()!==n.toLowerCase())return l;while(f.length<4)f.push(['','3','8-12','90'][f.length]);f[4]=list.join(' ');return f.join('|')});S.cfg.tpl=L.join('\n');GY_TM=null;GY_ST=null}
 function gyExEditor(names){const open=S.gme||'';return names.map(n=>{const m=gyMus(n),tag=!!gyTagMap()[n.toLowerCase()],sd=gyStd(n);
- return`<div style="border-bottom:1px solid var(--hl);padding:8px 0"><button data-a=gymed data-n="${esc(n)}" style="all:unset;display:flex;width:100%;align-items:center;gap:8px;cursor:pointer"><b style="font-weight:500;flex:1">${esc(n)}</b><small style="margin:0">${m.length?m.map(k=>GY_MN[k]).join(', '):'no muscles yet'}${tag?'':' · auto'}</small>${ic('pencil',14)}</button>${open===n?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${GY_MUS.map(k=>`<button class=chip data-a=gymus data-n="${esc(n)}" data-v=${k} style="margin:0;${m.includes(k)?'background:var(--g);color:#fff;border-color:var(--g)':''}">${GY_MN[k]}</button>`).join('')}</div><small style="display:block;margin-top:6px">The first muscle you pick counts fully. The others count as helpers. ${sd&&sd[1]?'Strength standard: '+sd[4]+'.':'No strength standard for this exercise, so it adds sets and coins but no level.'}</small>`:''}</div>`}).join('')}
+ return`<div style="border-bottom:1px solid var(--hl);padding:8px 0"><button data-a=gymed data-n="${esc(n)}" style="all:unset;display:flex;width:100%;align-items:center;gap:8px;cursor:pointer"><b style="font-weight:500;flex:1">${esc(n)}</b><small style="margin:0">${m.length?m.map((k,i)=>GY_MN[k]+(i>=gyMainN(n)?' (helper)':'')).join(', '):'no muscles yet'}${tag?'':' · auto'}</small>${ic('pencil',14)}</button>${open===n?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${GY_MUS.map(k=>{const i=m.indexOf(k),mn=gyMainN(n),st=i<0?'':i<mn?'main':'help';return`<button class=chip data-a=gymus data-n="${esc(n)}" data-v=${k} style="margin:0;${st==='main'?'background:var(--g);color:#fff;border-color:var(--g)':st==='help'?'background:var(--c2);border:1px dashed var(--g);color:var(--g)':''}">${GY_MN[k]}${st==='help'?' · helper':''}</button>`}).join('')}</div><small style="display:block;margin-top:6px">Tap once for a main muscle (counts fully), twice for a helper (counts 8 levels lower), three times to remove. ${sd&&sd[1]?'Strength standard: '+sd[4]+'.':'No strength standard for this exercise, so it adds sets and coins but no level.'}</small>`:''}</div>`}).join('')}
 const gyTplNames=()=>{const o=[];Object.values(tpls()).forEach(a=>a.forEach(e=>{if(!o.includes(e.n))o.push(e.n)}));return o};
 
 function gyWinCard(){const w=S.gwin;if(!w)return'';if(!w.shown){w.shown=1;setTimeout(()=>{try{confetti(true)}catch(e){}},200)}const col=GY_COL[w.drop],rr=GY_RAR[col[1]];
@@ -408,7 +444,7 @@ function vGym(){const st=gyStats(),g=gyG(),sel=S.gsel||'',L=GY_LOC[g.loc||0],vw=
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${GY_VOL.slice(0,Math.min(vs.done,GY_VOL.length)).map(v=>`<span class=chip style="margin:0">${ic('award',12)} ${v[1]}</span>`).join('')}</div>
   <small style="margin:0">Items you find after workouts</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:6px">${GY_COL.map((x,i)=>{const n=st.col[i]||0;return`<div style="text-align:center"><img src="${gyColIcon(i,n>0)}" width=40 height=40 style="image-rendering:pixelated;background:var(--c2);border-radius:8px;padding:3px;${n?`box-shadow:inset 0 0 0 2px ${GY_RAR[x[1]][1]}`:''}"><small style="display:block;margin:2px 0 0;font-size:10px;line-height:1.2">${n?x[0]+(n>1?' ×'+n:''):'?'}</small></div>`}).join('')}</div>`)
  +fold('Exercises and muscles','pick what each exercise trains',`<small>Tap an exercise to pick its muscles. This changes it in all your templates.</small>`+gyExEditor(gyTplNames()),!!S.gme)
- +fold('How it works','coins, levels and standards',`<div style="font-size:14px;color:var(--t2);line-height:1.6"><b>Levels.</b> Each muscle takes its best estimated 1-rep max from the exercises that train it, compared with Strength Level standards for men at your bodyweight (${st.bw} kg, from the Body page). Every rank (Beginner, Novice, Intermediate, Advanced, Elite) has 30 levels, each about 1 to 2% stronger. Helper muscles count 8 levels lower.<br><b>Coins.</b> 10 per set, but only if you waited the full rest time before it. Skipping sets or exercises is fine, you just earn less. +30 per PR, +5 per level up (at most 100 per workout), 2 per minute of a timed workout you did not skip. Workouts from before the game gave 5 per set once.<br><b>Gym.</b> Buy machines in order. Moving to a new location needs enough machines. Walls and floors upgrade separately.</div>`)}
+ +fold('How it works','coins, levels and standards',`<div style="font-size:14px;color:var(--t2);line-height:1.6"><b>Levels.</b> Each muscle takes its best estimated 1-rep max from the exercises that train it, compared with Strength Level standards for men at your bodyweight (${st.bw} kg, from the Body page). Every rank (Beginner, Novice, Intermediate, Advanced, Elite) has 30 levels, each about 1 to 2% stronger. Helper muscles count 8 levels lower and half a set per set.<br><b>Coins.</b> 10 per set, but only if you waited the full rest time before it. Skipping sets or exercises is fine, you just earn less. +30 per PR, +5 per level up (at most 100 per workout), 2 per minute of a timed workout you did not skip. Workouts from before the game gave 5 per set once.<br><b>Gym.</b> Buy machines in order. Moving to a new location needs enough machines. Walls and floors upgrade separately.</div>`)}
 function gyPaint(){const g=gyG(),r=$('#gyr');if(r)gyRoom(r,g);const t=$('#gyt');if(t)gyRoom(t,g);const b=$('#gyb');if(b){const st=gyStats();if((S.gvw||'s')==='w'){gyBodyWeek(b,st,S.gsel||'')}else gyBodyDraw(b,st,S.gsel||'')}}
 function gyBodyWeek(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const n=st.wk[m];return n>=10?[38,92,66]:n>=5?[62,137,72]:n>0?[99,199,77]:[192,203,220]}),sel)}
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='gyb'){const k=gyBodyHit(e.target,e);S.gsel=k&&k!==S.gsel?k:'';save();go()}});
