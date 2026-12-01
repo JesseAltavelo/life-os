@@ -154,10 +154,11 @@ setTimeout(()=>{try{ulSplit()}catch(e){}},0);
 setTimeout(()=>{try{const g=gyG();if(!g.c0){GY_ST=null;const st=gyStats();g.sp=(g.sp||0)+st.coins;g.c0=1;GY_ST=null;save()}}catch(e){}},50);
 
 /* ---------- Gym: collectibles ---------- */
-const GY_COL=[['Lifting chalk',0,'cl'],['Gym towel',0,'tw'],['Shaker bottle',0,'sh'],['Wrist wraps',0,'ww'],['Resistance band',0,'rb'],['Jump rope',0,'jr'],['Foam roller',0,'fr'],['Sweatband',0,'sb'],['Water jug',0,'wj'],['Gym bag',0,'gb'],['Lifting gloves',0,'lg'],['Knee sleeves',0,'ks'],
- ['Lifting belt',1,'lb'],['Lifting straps',1,'ls'],['Weighted vest',1,'wv'],['Vintage dumbbell',1,'vd'],['Stopwatch',1,'st'],['Retro poster',1,'rp'],['Protein tub',1,'pt'],
- ['Chrome collar',2,'cc'],['Signed boxing glove',2,'bg'],['Boombox',2,'bb'],['Plate clock',2,'pc'],['Championship belt',2,'cb'],
- ['Golden kettlebell',3,'gk'],['Golden dumbbell',3,'gd'],['Diamond plate',3,'dp'],['Olympic medal',3,'om']];
+// Found items: sprites from the Gym & Fitness and Toy Shop 3D pixel art kits (img/gym). Legendary ones are golden recolours.
+const GY_COL=[['Yoga mat',0,'s_yoga_mat'],['Foam roller',0,'s_foam_roller'],['Jump rope',0,'s_jump_rope'],['Resistance bands',0,'s_resistance_bands'],['Gym bag',0,'s_gym_bag'],['Shaker bottle',0,'s_shaker_bottle'],['Protein tub',0,'s_protein_tub'],['Boxing gloves',0,'s_boxing_gloves'],['Gym towel',0,'s_gym_towel'],['Ab wheel',0,'s_ab_wheel'],['Plyo box',0,'s_plyo_box'],['Battle ropes',0,'s_battle_ropes'],
+ ['Kettlebell',1,'s_kettlebell'],['Dumbbells',1,'s_dumbbells'],['Medicine ball',1,'s_medicine_ball'],['Weight plates',1,'s_weight_plates'],['EZ curl bar',1,'s_ez_bar'],['Exercise ball',1,'s_swiss_ball'],['Body scale',1,'s_bathroom_scale'],
+ ['Robot buddy',2,'s_toy_robot'],['Model rocket',2,'s_toy_rocket'],['Chess set',2,'s_chess_set'],['Gift boxes',2,'s_gift_boxes'],['Jack-in-the-box',2,'s_jack_in_box'],
+ ['Golden kettlebell',3,'s_kettlebell',1],['Golden dumbbells',3,'s_dumbbells',1],['Golden plates',3,'s_weight_plates',1],['Golden medicine ball',3,'s_medicine_ball',1]];
 const GY_RAR=[['Common','#8a94a3'],['Rare','#3b82f6'],['Epic','#a855f7'],['Legendary','#e0a106']];
 function gyDrop(l,i){const r=pxHash(l.date+'|'+l.tpl+'|'+i)/4294967296,rar=r<.02?3:r<.12?2:r<.40?1:0,pool=GY_COL.map((x,j)=>[x,j]).filter(([x])=>x[1]===rar),q=pxHash('d'+i+l.date)%pool.length;return pool[q][1]}
 // Small pixel icons for collectibles: one shape per kind, coloured by rarity.
@@ -165,9 +166,9 @@ const GY_ICO={cl:['......','.bbbb.','.aaaa.','.aaaa.','.aaaa.','......'],tw:['aa
   lb:['......','aaaaaa','aabbaa','aaaaaa','......','......'],ls:['a....a','a....a','aa..aa','.a..a.','.a..a.','......'],wv:['a.aa.a','aaaaaa','abaaba','aaaaaa','aaaaaa','......'],vd:['......','b....b','baaaab','b....b','......','......'],st:['..b...','.aaa..','a...a.','a.b.a.','.aaa..','......'],rp:['aaaaaa','abbbba','ab..ba','abbbba','aaaaaa','......'],pt:['.bbbb.','aaaaaa','aggaaa','aaaaaa','aaaaaa','......'],
   cc:['.aaaa.','a.bb.a','a.bb.a','.aaaa.','......','......'],bg:['.aaa..','aaaaa.','aaaaaa','aaaaaa','.bbbb.','......'],bb:['aaaaaa','abaaba','aaaaaa','abaaba','aaaaaa','......'],pc:['.aaaa.','aa.baa','a..b.a','aa..aa','.aaaa.','......'],cb:['......','aaaaaa','aagg aa'.replace(' ',''),'aaaaaa','......','......'],
   gk:['.gggg.','.g..g.','gggggg','gggggg','.gggg.','......'],gd:['......','g....g','gggggg','g....g','......','......'],dp:['.aaaa.','aa..aa','a.gg.a','aa..aa','.aaaa.','......'],om:['.a..a.','..aa..','.gggg.','gggggg','.gggg.','......']};
-function gyColIcon(i,own){const x=GY_COL[i],cv=document.createElement('canvas');cv.width=16;cv.height=16;const c=cv.getContext('2d'),a=own?GY_RAR[x[1]][1]:'#c9ced6',b=own?'#1f2937':'#aab1bb',g=own?'#fbbf24':'#d5dae0';
+function gyColIcon(i){return'img/gym/'+GY_COL[i][2]+'.png'}
+const gyColStyle=(i,own)=>!own?'filter:grayscale(1) opacity(.35)':GY_COL[i][3]?'filter:sepia(1) saturate(5) hue-rotate(-10deg) brightness(1.15)':'';
 
- const rows=GY_ICO[x[2]]||GY_ICO.cl;rows.forEach((r,j)=>[...r].forEach((ch,k)=>{const col=ch==='a'?a:ch==='b'?b:ch==='g'?g:null;if(col){c.fillStyle=col;c.fillRect(2+k*2,2+j*2,2,2)}}));return cv.toDataURL()}
 
 /* ---------- Gym: the lifter (your outlined picture, coloured per muscle) ---------- */
 let GY_IMG=null;
@@ -232,10 +233,11 @@ function gyBodyDraw(cv,st,sel){gyBodyPaint(cv,GY_MUS.map(m=>{const x=st.mus[m];r
 let GY_HITD=null;
 
 /* ---------- Gym: the room (isometric, 16-bit pixels) ---------- */
-const GY_W=240,GY_H=176;let GY_O=[120,56],GY_U=8,GY_N=10,GY_SC=false;
-// The room grows with the location: 7 x 7 tiles in the garage up to 12 x 12. The camera zooms out so it always fits.
+const GY_W=480,GY_H=352;let GY_O=[240,120],GY_U=14,GY_N=10,GY_SC=false;
+// The room grows with the location: 7 x 7 tiles in the garage up to 12 x 12. Every size uses the same pixel scale (14 px per tile),
+// so the pack sprites always have the same size; smaller rooms simply sit smaller in the scene.
 const GY_NS=[7,7,8,8,9,9,10,10,11,11,12,12,12];
-function gySize(loc){GY_N=GY_NS[loc]||7;GY_U=Math.min(10,Math.floor(118/(GY_N+4)));GY_O=[120,6*GY_U+6]}
+function gySize(loc){GY_N=GY_NS[loc]||7;GY_U=14;GY_O=[240,Math.round(176-((GY_N+2)*GY_U+20-6*GY_U)/2)]}
 // Walls, floor, ground and props are designed on a 10 x 10 plan; with GY_SC on, gyP stretches that plan to the room size.
 // Values above 10 (the ground around the building) keep their distance from the wall.
 const gySc=v=>!GY_SC||v<=0?v:v<=10?v*GY_N/10:GY_N+(v-10);
@@ -265,31 +267,18 @@ function gyFloorDraw(c,fi){const f=GY_FLOORS[fi]||GY_FLOORS[0];for(let i=0;i<10;
  if(fi===5)for(let i=0;i<10;i+=.5){gyQF(c,i,0,i+.05,10,'#5b6470');gyQF(c,0,i,10,i+.05,'#5b6470')}}
 
 // Machines, bought in order. Each has a floor spot; drawing order follows depth.
+// Machines in purchase order. at = centre of the footprint in tiles (0,0 = back corner); need = smallest room (tiles) it fits in.
+// Zones: strength along the right wall, cardio along the left wall, cable machines at the back, functional training in front,
+// lockers in the back corner, sci-fi machines in the biggest rooms.
 const GY_MACH=[
- {n:'Yoga mat',p:40,k:[3.8,5.8,1.4,2.4],d(c){gyBox(c,3.8,5.8,0,1.4,2.4,.08,'#9b6bd6','#6f47a6','#7f55b8')}},
- {n:'Dumbbell rack',p:60,k:[4.6,.2,4.2,.9],d(c){const m=['#5a5f6e','#3f4350','#4b505e'];gyBox(c,4.6,.2,0,4.2,.9,.4,...m);gyBox(c,4.6,.2,1.2,4.2,.9,.15,...m);gyBox(c,4.65,.25,.4,.15,.8,.8,...m);gyBox(c,8.6,.25,.4,.15,.8,.8,...m);['#e63946','#f77f00','#fcbf49','#2a9d8f','#457b9d','#6d597a'].forEach((col,i)=>{const x=4.9+i*.65;gyBox(c,x,.35,.4,.45,.6,.32,col,'#2a2a2a','#383838');gyBox(c,x,.35,1.35,.45,.6,.28,col,'#2a2a2a','#383838')})}},
- {n:'Flat bench',p:80,k:[5.6,4.4,2.8,1.1],d(c){gyBox(c,5.9,4.6,0,.2,.7,.6,'#9aa3ad','#6e7680','#808892');gyBox(c,7.9,4.6,0,.2,.7,.6,'#9aa3ad','#6e7680','#808892');gyBox(c,5.6,4.4,.6,2.8,1.1,.25,'#d64550','#9b2c35','#b8363f')}},
- {n:'Kettlebells',p:100,k:[6.2,2.2,.9,.9],d(c){[[6.2,2.2,'#2b2d34'],[6.7,2.3,'#e63946'],[6.35,2.75,'#2b2d34']].forEach(([x,y,col])=>{gyBox(c,x,y,0,.35,.35,.35,col,'#1c1d22','#24262c');gyBox(c,x+.1,y+.1,.35,.15,.15,.2,'#555','#333','#444')})}},
- {n:'Plant',p:130,k:[8.3,7.6,.9,.9],d(c){gyBox(c,8.3,7.6,0,.9,.9,.6,'#9c6644','#7f5539','#8c5d3f');const p=gyP(8.75,8.05,.6);[[0,-8,6,'#3f8f4f'],[-5,-5,4,'#52a862'],[5,-6,4,'#2f7a40'],[0,-12,3,'#5fb36d']].forEach(([dx,dy,r,col])=>pxDisc(c,p[0]+dx,p[1]+dy,r,col))}},
- {n:'Pull-up bar',p:160,wall:1,k:[0,6.4,.4,3],d(c){gyBox(c,0,6.4,3.6,.45,.12,.35,'#4a4f5c','#2f333d','#3c404b');gyBox(c,0,9.1,3.6,.45,.12,.35,'#4a4f5c','#2f333d','#3c404b');gyBox(c,.3,6.4,3.8,.14,2.82,.14,'#c8cdd4','#9aa3ad','#b3bbc3')}},
- {n:'Squat rack',p:200,k:[3.4,1.8,.3,2.1],d(c){const r=['#4a4f5c','#2f333d','#3c404b'];gyBox(c,3.4,1.8,0,.3,.3,4,...r);gyBox(c,3.4,3.6,0,.3,.3,4,...r);gyBox(c,3.4,1.8,4,.3,2.1,.25,...r);gyBox(c,3.35,2.1,1.9,.4,.12,.12,...r);gyBox(c,3.35,3.5,1.9,.4,.12,.12,...r)}},
- {n:'Barbell and plates',p:240,k:[3.45,1.3,.2,3],d(c){gyBox(c,3.5,1.3,2.05,.15,3,.15,'#c8cdd4','#9aa3ad','#b3bbc3');gyBox(c,3.35,1.15,1.7,.45,.2,.85,'#e63946','#a12632','#c22e3c');gyBox(c,3.35,4.3,1.7,.45,.2,.85,'#e63946','#a12632','#c22e3c')}},
- {n:'Treadmill',p:280,k:[.5,6.4,1.4,3],d(c){gyBox(c,.5,6.4,0,1.4,3,.35,'#2b2d34','#1c1d22','#24262c');gyBox(c,.5,6.4,.35,1.4,3,.08,'#3d4048','#2b2d34','#34363d');gyBox(c,.55,6.4,.35,.15,.15,1.6,'#9aa3ad','#6e7680','#808892');gyBox(c,1.75,6.4,.35,.15,.15,1.6,'#9aa3ad','#6e7680','#808892');gyBox(c,.5,6.25,1.95,1.4,.35,.35,'#e63946','#a12632','#c22e3c')}},
- {n:'Rowing machine',p:330,k:[4.4,9,2.6,.5],d(c){gyBox(c,4.4,9,0,2.6,.5,.18,'#2b2d34','#1c1d22','#24262c');gyBox(c,4.4,8.95,.18,.55,.6,.65,'#2a9d8f','#1d6f65','#23867a');gyBox(c,5.8,9.05,.18,.45,.4,.16,'#e9c46a','#b8973f','#d1ad55')}},
- {n:'Cable tower',p:380,k:[2.3,.2,1.5,.8],d(c){const r=['#4a4f5c','#2f333d','#3c404b'];gyBox(c,2.3,.2,0,.15,.15,3.6,...r);gyBox(c,3.65,.2,0,.15,.15,3.6,...r);gyBox(c,2.3,.2,3.6,1.5,.15,.2,...r);gyBox(c,2.7,.25,0,.7,.45,1.7,'#8b95a1','#5f6773','#717a86');gyBox(c,2.9,.3,1.7,.3,.3,1.8,'#c8cdd4','#9aa3ad','#b3bbc3')}},
- {n:'Punching bag',p:440,k:[2.4,4.6,.7,.7],d(c){gyBox(c,2.4,4.6,0,.7,.7,.15,'#3c404b','#2f333d','#34383f');gyBox(c,2.7,4.9,.15,.1,.1,3.2,'#4a4f5c','#2f333d','#3c404b');gyBox(c,2.55,4.75,1.2,.45,.45,1.5,'#b5303b','#7f1f28','#9a2731');gyBox(c,2.55,4.75,2.65,.45,.45,.1,'#2b2d34','#1c1d22','#24262c')}},
- {n:'Exercise bike',p:500,k:[8.8,4.2,.8,1.4],d(c){gyBox(c,8.8,4.2,0,.8,1.4,.15,'#3c404b','#2f333d','#34383f');gyBox(c,9.0,4.35,.15,.4,.4,.55,'#f77f00','#b85d00','#d66e00');gyBox(c,9.05,5.15,.15,.2,.2,1.05,'#9aa3ad','#6e7680','#808892');gyBox(c,8.95,5.05,1.2,.4,.45,.12,'#2b2d34','#1c1d22','#24262c');gyBox(c,9.05,4.35,.7,.2,.2,.9,'#9aa3ad','#6e7680','#808892');gyBox(c,8.85,4.3,1.6,.7,.15,.1,'#2b2d34','#1c1d22','#24262c')}},
- {n:'Leg press',p:570,k:[7.2,1.6,2,1.6],d(c){gyBox(c,7.2,1.6,0,2,1.6,.3,'#3c404b','#2f333d','#34383f');gyBox(c,7.3,2.7,.3,1.8,.45,1.1,'#d64550','#9b2c35','#b8363f');gyBox(c,7.5,1.7,.3,1.4,.25,1.4,'#8b95a1','#5f6773','#717a86');gyBox(c,7.3,1.75,.9,.2,.3,.6,'#e63946','#a12632','#c22e3c');gyBox(c,9.0,1.75,.9,.2,.3,.6,'#e63946','#a12632','#c22e3c')}},
- {n:'Mirror',p:650,wall:1,k:[4.4,0,4.6,.05],d(c){gyQR(c,4.4,9,1.9,3.5,'#6e7680');gyQR(c,4.55,8.85,2,3.4,'#cfe5f3');gyQR(c,5,6,2.2,3.3,'rgba(255,255,255,.55)')}},
- {n:'Speaker',p:740,k:[9.1,.2,.7,.7],d(c){gyBox(c,9.1,.2,0,.7,.7,1.5,'#2b2d34','#1c1d22','#24262c');const a=gyP(9.45,.9,.5),b=gyP(9.45,.9,1.1);pxDisc(c,a[0],a[1],2,'#555b66');pxDisc(c,b[0],b[1],1,'#555b66')}},
- {n:'Water cooler',p:840,k:[9.2,9.2,.6,.6],d(c){gyBox(c,9.2,9.2,0,.6,.6,.95,'#f1f4f7','#c9d1d9','#dde3e9');gyBox(c,9.25,9.25,.95,.5,.5,.55,'rgba(150,210,245,.85)','rgba(100,175,225,.85)','rgba(120,190,235,.85)')}},
- {n:'Trophy cabinet',p:950,k:[.3,.2,1.8,.7],d(c){gyBox(c,.3,.2,0,1.8,.7,2.6,'#9c6644','#7f5539','#8c5d3f');pxPoly(c,[gyP(.4,.9,.2),gyP(2,.9,.2),gyP(2,.9,2.4),gyP(.4,.9,2.4)],'rgba(200,230,250,.5)');[[.7,.9,1.6],[1.2,.9,1.6],[1.7,.9,1.6],[.9,.9,.6],[1.5,.9,.6]].forEach(([x,y,z])=>{const p=gyP(x,y,z);pxF(c,p[0]-1,p[1]-3,3,2,'#f2c335');pxF(c,p[0],p[1]-1,1,1,'#c99a1a');pxF(c,p[0]-1,p[1],3,1,'#c99a1a')})}},
- {n:'O2 altitude chamber',p:1100,k:[.3,1.2,1.8,2.6],d(c){gyBox(c,.3,1.2,0,1.8,2.6,.15,'#9aa3ad','#7b848e','#88919b');gyBox(c,.4,1.3,.15,1.6,2.4,3.4,'rgba(185,232,255,.55)','rgba(120,190,235,.6)','rgba(140,205,245,.55)');gyBox(c,.4,1.3,3.55,1.6,2.4,.25,'#cfd6dd','#9aa3ad','#b3bbc3');pxPoly(c,[gyP(2,1.5,3),gyP(2,3.5,3),gyP(2,3.5,3.2),gyP(2,1.5,3.2)],'#38e1c8');gyBox(c,.9,2.2,.15,.6,.6,.25,'#38e1c8','#1fa894','#28c4ad')}},
- {n:'Cryo pod',p:1250,k:[.3,4.1,1.6,2],d(c){gyBox(c,.3,4.1,0,1.6,2,.2,'#cfd6dd','#9aa3ad','#b3bbc3');gyBox(c,.4,4.2,.2,1.4,1.8,2.7,'rgba(225,245,255,.75)','rgba(170,215,240,.75)','rgba(195,230,250,.75)');gyBox(c,.4,4.2,2.9,1.4,1.8,.2,'#9fe6ff','#5fb9e0','#7fcff0');for(let i=0;i<6;i++){const p=gyP(1.8,4.4+i*.25,.6+((i*7)%5)*.4);pxF(c,p[0],p[1],1,1,'#ffffff')}}},
- {n:'VR bike',p:1450,k:[8.8,6.2,.8,1.4],d(c){gyBox(c,8.8,6.2,0,.8,1.4,.15,'#1d1b2e','#141221','#1a1828');gyBox(c,9.0,6.35,.15,.4,.4,.55,'#ff4fd8','#b8329b','#d940b8');gyBox(c,9.05,7.15,.15,.2,.2,1.05,'#38e1c8','#1fa894','#28c4ad');gyBox(c,8.95,7.05,1.2,.4,.45,.12,'#2b2d34','#1c1d22','#24262c');gyBox(c,9.05,6.35,.7,.2,.2,.9,'#38e1c8','#1fa894','#28c4ad');gyBox(c,8.9,6.3,1.6,.6,.3,.25,'#1d1b2e','#141221','#1a1828');const p=gyP(9.2,6.6,1.75);pxF(c,p[0]-2,p[1],5,1,'#ff4fd8')}},
- {n:'Robot spotter',p:1650,k:[4.1,2.4,.6,.6],d(c){gyBox(c,4.15,2.45,0,.5,.5,.25,'#3c404b','#2f333d','#34383f');gyBox(c,4.1,2.4,.25,.6,.6,1.1,'#d6dde4','#a8b2bd','#bec7d0');gyBox(c,4.15,2.45,1.35,.5,.5,.45,'#e9eef2','#b8c2cc','#cdd5dd');const p=gyP(4.4,3,1.6);pxF(c,p[0]-2,p[1],2,1,'#38e1c8');pxF(c,p[0]+1,p[1]+1,2,1,'#38e1c8');gyBox(c,4.0,2.5,.7,.1,.1,.6,'#8b95a1','#5f6773','#717a86');gyBox(c,4.7,2.5,.7,.1,.1,.6,'#8b95a1','#5f6773','#717a86')}},
- {n:'Hologram coach',p:1900,k:[6.6,7.2,1.4,1.4],d(c){gyQF(c,6.6,7.2,8,8.6,'rgba(56,225,200,.35)',.02);const hp=gyP(7.3,7.9);['..cc..','..cc..','.cccc.','c.cc.c','c.cc.c','..cc..','.c..c.','.c..c.'].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='c')pxF(c,hp[0]-3+i,hp[1]-14+Math.round(j*1.5),1,2,'rgba(127,245,227,.85)')}))}},
- {n:'Anti-gravity treadmill',p:2200,k:[2.2,6.6,1.4,2.4],d(c){gyBox(c,2.2,6.6,0,1.4,2.4,.35,'#1d1b2e','#141221','#1a1828');gyQF(c,2.3,6.7,3.5,8.9,'#38e1c8',.36);gyBox(c,2.25,6.65,.36,1.3,2.3,1.7,'rgba(160,240,255,.3)','rgba(110,200,240,.35)','rgba(130,215,245,.32)')}}];
+ {n:'Yoga mat',p:40,need:7,at:[3.4,5],spr:'yoga_mat'},{n:'Dumbbell rack',p:60,need:7,at:[3,1],spr:'dumbbell_rack'},{n:'Flat bench',p:80,need:7,at:[3.2,3],spr:'weight_bench'},
+ {n:'Kettlebells',p:100,need:7,at:[4.8,6],fn:'kb'},{n:'Plant',p:130,need:7,at:[6.2,6.2],fn:'plant',corner:1},{n:'Lockers',p:160,need:7,at:[1,1],spr:'lockers'},
+ {n:'Power rack',p:200,need:7,at:[5.4,1.2],spr:'power_rack'},{n:'Plate tree',p:240,need:8,at:[6.6,2.6],spr:'plate_tree'},{n:'Treadmill',p:280,need:8,at:[1,3.8],spr:'treadmill'},
+ {n:'Pull-up station',p:330,need:8,at:[6.4,5.6],spr:'pull_up_bar'},{n:'Lat pulldown',p:380,need:9,at:[7.6,1.1],spr:'lat_pulldown'},{n:'Exercise bike',p:440,need:8,at:[1,6],spr:'exercise_bike'},
+ {n:'Punching bag',p:500,need:9,at:[7.8,6.6],spr:'punching_bag'},{n:'Rowing machine',p:570,need:9,at:[4.2,7.8],spr:'rowing_machine'},{n:'Leg press',p:650,need:10,at:[8.4,3.8],spr:'leg_press'},
+ {n:'Plyo box',p:740,need:10,at:[6.2,8.6],spr:'plyo_box'},{n:'Cable crossover',p:840,need:11,at:[10,1.3],spr:'cable_crossover'},{n:'Elliptical',p:950,need:11,at:[1,9],spr:'elliptical'},
+ {n:'O2 altitude chamber',p:1100,need:11,at:[10,4.4],fn:'o2'},{n:'Cryo pod',p:1250,need:11,at:[10,7],fn:'cryo'},{n:'VR bike',p:1450,need:12,at:[10.4,9.4],spr:'exercise_bike',tint:'#ff0044'},
+ {n:'Robot spotter',p:1650,need:12,at:[5.2,3.6],spr:'robot'},{n:'Hologram coach',p:1900,need:12,at:[8.2,10.4],fn:'holo'},{n:'Anti-gravity treadmill',p:2200,need:12,at:[6.4,10.6],fn:'ag'}];
 const GY_LIFT=['....hhhh....','...hhhhhh...','...ssssss...','...sesses...','...ssssss...','....ssss....','..SSSSSSSS..','.SSSSSSSSSS.','SSSsSSSSsSSS','SS.sSSSSs.SS','SS..SSSS..SS','ss..ssss..ss','dd..bbbb..dd','....bbbb....','...bb..bb...','...ss..ss...','...ss..ss...','..kkk..kkk..'];
 // One palette for every game canvas: Endesga 32 (a free 32-colour pixel art palette). pxQuant maps a finished canvas onto it.
 const PC={ink:'#181425',night:'#262b44',navy:'#3a4466',slate:'#5a6988',steel:'#8b9bb4',mist:'#c0cbdc',white:'#ffffff',sky:'#0099db',cyan:'#2ce8f5',deep:'#124e89',teal:'#193c3e',pine:'#265c42',green:'#3e8948',lime:'#63c74d',sun:'#fee761',gold:'#feae34',orange:'#f77622',red:'#e43b44',crimson:'#a22633',rust:'#be4a2f',clay:'#d77643',sand:'#ead4aa',tan:'#e4a672',brown:'#b86f50',choc:'#733e39',plum:'#3e2731',wine:'#68386c',pink:'#b55088',rose:'#f6757a',skin:'#e8b796',skin2:'#c28569',hot:'#ff0044'};
@@ -394,35 +383,69 @@ function gyDeco(c,li){const at=(x,y)=>gyP(x,y),B=(x,y,w,d,h,t)=>gyBox(c,x,y,0,w,
  else if(li===12){[[11,3,PC.pink],[4,11,PC.cyan],[11,8,PC.hot]].forEach(([x,y,col])=>{const p=at(x,y);pxPoly(c,[[p[0]-3,p[1]],[p[0],p[1]-12],[p[0]+3,p[1]]],col);pxPoly(c,[[p[0],p[1]],[p[0],p[1]-12],[p[0]+3,p[1]]],tkSh(col,-.35));pxF(c,p[0]-1,p[1]-9,1,3,PC.white)})}}
 
 // Found items stand on wall shelves: rarest first, up to 12 (two shelves on the left wall, one on the right).
-function gyShelves(c){let st;try{st=gyStats()}catch(e){return}const wood=[PC.sand,PC.tan,PC.brown];
- // Found items, rarest first, drawn at double size: the three rarest on the shelf above the pull-up bar.
+// Sprite cache. Each sprite is anchored so the middle of its footprint stands on its floor spot.
+const GY_IM={};let GY_RT=0;
+function gyImg(n,tint){const k=n+(tint||'');let o=GY_IM[k];if(o)return o.ok?o:null;o=GY_IM[k]={ok:false};const im=new Image();
+ im.onload=()=>{const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const c=cv.getContext('2d');c.drawImage(im,0,0);if(tint){c.globalCompositeOperation='source-atop';c.globalAlpha=.45;c.fillStyle=tint;c.fillRect(0,0,cv.width,cv.height)}
+  const d=c.getImageData(0,0,cv.width,cv.height).data;let yb=0;for(let y=cv.height-1;y>=0&&!yb;y--)for(let x=0;x<cv.width;x++)if(d[(y*cv.width+x)*4+3]>0){yb=y;break}
+  let sx=0,n2=0;for(let y=Math.max(0,yb-5);y<=yb;y++)for(let x=0;x<cv.width;x++)if(d[(y*cv.width+x)*4+3]>0){sx+=x;n2++}
+  let x0=cv.width,x1=0;for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++)if(d[(y*cv.width+x)*4+3]>0){if(x<x0)x0=x;if(x>x1)x1=x}
+  // the lowest pixel is the front corner of the object's footprint; the footprint centre sits a quarter of its width higher
+  o.cv=cv;o.ax=n2?sx/n2:cv.width/2;o.ay=yb+1-Math.round((x1-x0+1)/4);o.ok=true;clearTimeout(GY_RT);GY_RT=setTimeout(()=>{try{gyPaint()}catch(e){}},40)};
+ im.src='img/gym/'+n+'.png?v=1';return null}
+const gyDrawSpr=(c,o,x,y)=>c.drawImage(o.cv,Math.round(x-o.ax),Math.round(y-o.ay));
+// The lifter at the same scale as the pack: built from simple shapes on an 18 x 44 grid, then outlined in a darker tone of
+// each colour and lit from the top left, like the pack sprites.
+let GY_LCV=null;
+function gyLifter(){if(GY_LCV)return GY_LCV;const W=18,H=44,id=new Uint8Array(W*H),C=[null,PC.skin,PC.choc,PC.red,PC.navy,PC.white,PC.ink];
+ const put=(x,y,v)=>{if(x>=0&&y>=0&&x<W&&y<H)id[y*W+x]=v};const ell=(cx,cy,rx,ry,v)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dx=(x+.5-cx)/rx,dy=(y+.5-cy)/ry;if(dx*dx+dy*dy<=1)put(x,y,v)}};
+ const cap=(x1,y1,x2,y2,r,v)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const px=x+.5,py=y+.5,vx=x2-x1,vy=y2-y1,t=Math.max(0,Math.min(1,((px-x1)*vx+(py-y1)*vy)/(vx*vx+vy*vy))),dx=px-(x1+vx*t),dy=py-(y1+vy*t);if(dx*dx+dy*dy<=r*r)put(x,y,v)}};
+ [[3.2,13.5,2.5,26,1.9],[2.5,26,2.8,30.5,1.6]].forEach(([a,b,c2,d,r])=>{cap(a,b,c2,d,r,1);cap(18-a,b,18-c2,d,r,1)});ell(2.9,31,1.5,1.5,1);ell(15.1,31,1.5,1.5,1);
+ ell(3.6,14,2.4,2.4,1);ell(14.4,14,2.4,2.4,1);
+ for(let y=12;y<28;y++){const w=y<16?5.2:5.2-(y-16)*.16;for(let x=Math.round(9-w);x<Math.round(9+w);x++)put(x,y,3)}
+ ell(9,6.2,3.6,4.3,1);ell(9,3.6,3.9,2.7,2);for(let x=5;x<13;x++)put(x,5,2);put(7,7,6);put(10,7,6);for(let y=10;y<13;y++)for(let x=8;x<11;x++)put(x,y,1);
+ for(let y=27;y<33;y++)for(let x=5;x<13;x++)put(x,y,4);for(let y=31;y<33;y++)put(9,y,0);
+ cap(7,33,7.2,40.5,1.7,1);cap(11,33,10.8,40.5,1.7,1);for(let y=40;y<43;y++){for(let x=5;x<9;x++)put(x,y,5);for(let x=10;x<14;x++)put(x,y,5)}
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d'),sh=(h,f)=>tkSh(h,f);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=id[y*W+x];if(!v)continue;const g=(X,Y)=>X<0||Y<0||X>=W||Y>=H?0:id[Y*W+X];let col=C[v];
+  if(v===6)col=PC.ink;else if(!g(x-1,y)||!g(x+1,y)||!g(x,y-1)||!g(x,y+1))col=sh(C[v],-.5);else if(g(x+1,y)!==v||g(x,y+1)!==v)col=sh(C[v],-.25);else if(g(x-1,y)!==v||g(x,y-1)!==v)col=sh(C[v],.25);
+  c.fillStyle=col;c.fillRect(x,y,1,1)}GY_LCV={cv,ax:9,ay:41};return GY_LCV}
+// Hand-drawn machines (no free sprite exists): kettlebells, plant and the sci-fi set. Each draws around its floor centre.
+const GY_FN={
+ kb(c,x,y){const o=gyImg('s_kettlebell');if(!o)return;[[-.5,-.2],[.4,-.4],[0,.4]].forEach(([dx,dy])=>{const p=gyP(x+dx,y+dy);gyDrawSpr(c,o,p[0],p[1])})},
+ plant(c,x,y){gyBox(c,x-.4,y-.4,0,.8,.8,.7,PC.clay,PC.choc,PC.brown);const p=gyP(x,y,.7);[[0,-9,8,PC.green],[-6,-5,6,PC.lime],[6,-6,6,PC.pine],[0,-15,5,PC.lime],[-3,-12,4,PC.green]].forEach(([dx,dy,r,col])=>pxDisc(c,p[0]+dx,p[1]+dy,r,col))},
+ o2(c,x,y){gyBox(c,x-.9,y-1.3,0,1.8,2.6,.15,PC.mist,PC.steel,PC.slate);gyBox(c,x-.8,y-1.2,.15,1.6,2.4,3.4,'rgba(170,225,250,.55)','rgba(110,180,230,.6)','rgba(130,200,240,.55)');gyBox(c,x-.8,y-1.2,3.55,1.6,2.4,.25,PC.white,PC.mist,PC.steel);
+  pxPoly(c,[gyP(x+.8,y-1,3),gyP(x+.8,y+1,3),gyP(x+.8,y+1,3.2),gyP(x+.8,y-1,3.2)],PC.cyan);gyBox(c,x-.3,y-.3,.15,.6,.6,.3,PC.cyan,PC.teal,PC.sky)},
+ cryo(c,x,y){gyBox(c,x-.8,y-1,0,1.6,2,.2,PC.mist,PC.steel,PC.slate);gyBox(c,x-.7,y-.9,.2,1.4,1.8,2.7,'rgba(225,245,255,.8)','rgba(170,215,240,.8)','rgba(195,230,250,.8)');gyBox(c,x-.7,y-.9,2.9,1.4,1.8,.2,PC.cyan,PC.sky,PC.deep);for(let i=0;i<7;i++){const p=gyP(x+.7,y-.7+i*.25,.6+((i*7)%5)*.4);pxF(c,p[0],p[1],2,1,PC.white)}},
+ holo(c,x,y){pxPoly(c,[gyP(x-.7,y-.7),gyP(x+.7,y-.7),gyP(x+.7,y+.7),gyP(x-.7,y+.7)],'rgba(44,232,245,.4)');const o=gyLifter(),p=gyP(x,y);c.save();c.globalAlpha=.55;c.drawImage(o.cv,Math.round(p[0]-o.ax),Math.round(p[1]-o.ay));c.globalAlpha=.35;c.fillStyle=PC.cyan;c.fillRect(Math.round(p[0]-o.ax),Math.round(p[1]-o.ay),o.cv.width,o.cv.height);c.restore()},
+ ag(c,x,y){const o=gyImg('treadmill','#2ce8f5'),p=gyP(x,y);if(o)gyDrawSpr(c,o,p[0],p[1]);gyBox(c,x-.9,y-1.2,.3,1.8,2.4,2.2,'rgba(160,240,255,.22)','rgba(110,200,240,.28)','rgba(130,215,245,.25)')}};
+// Found items stand on a wall shelf (the three rarest, at pack size). Trophies stand on a wooden stand in the room.
+function gyShelves(c){let st;try{st=gyStats()}catch(e){return}
  const own=Object.keys(st.col).map(Number).sort((p,q)=>GY_COL[q][1]-GY_COL[p][1]||p-q).slice(0,3);
- if(own.length){gyBox(c,0,.3,4.7,.5,3.4,.16,...wood);const slots=[[.25,.9,4.86],[.25,2.05,4.86],[.25,3.2,4.86]];
-  own.forEach((ci,k)=>{const sl=slots[k];if(!sl)return;const p=gyP(...sl),x=GY_COL[ci],a=GY_RAR[x[1]][1],rows=GY_ICO[x[2]]||GY_ICO.cl;rows.forEach((r,j)=>[...r].forEach((ch,i)=>{const col=ch==='a'?a:ch==='b'?PC.ink:ch==='g'?PC.gold:null;if(col)pxF(c,p[0]-6+i*2,p[1]-12+j*2,2,2,col)}))})}
- // Volume trophies: the three newest cups on the right-wall shelf.
- if(st.tro){gyBox(c,.5,0,4.45,3.6,.5,.16,...wood);const first=Math.max(0,st.tro-3);for(let i=first;i<st.tro;i++){const p=gyP(1.1+(i-first)*1.15,.25,4.61),[g,G]=gyCupCol(i);pxSprite(c,p[0]-4,p[1]-11,GY_CUP,{g,G,b:PC.choc})}}}
+ if(own.length){gyBox(c,0,1.4,4.3,.55,5,.18,PC.sand,PC.tan,PC.brown);own.forEach((ci,k)=>{const x=GY_COL[ci],o=gyImg(x[2],x[3]?'#feae34':'');if(!o)return;const p=gyP(.3,2.3+k*1.7,4.48);gyDrawSpr(c,o,p[0],p[1])})}}
+function gyTrophyStand(c,x,y){let st;try{st=gyStats()}catch(e){return}if(!st.tro)return;gyBox(c,x-.7,y-.45,0,1.4,.9,.55,PC.brown,PC.choc,PC.plum);gyBox(c,x-.72,y-.47,.55,1.44,.94,.08,PC.tan,PC.brown,PC.choc);
+ const first=Math.max(0,st.tro-3);for(let i=first;i<st.tro;i++){const k=i-first,p=gyP(x-.45+k*.45,y+.05,.63),[g,G]=gyCupCol(i);GY_CUP.forEach((r,j)=>[...r].forEach((ch,q)=>{const col=ch==='g'?g:ch==='G'?G:ch==='b'?PC.choc:null;if(col)pxF(c,p[0]-9+q*2,p[1]-22+j*2,2,2,col)}))}}
 // Each machine gets a 1-pixel dark outline, like a hand-made sprite.
 let GY_OC=null;
 function gyOutline(o){const im=o.getImageData(0,0,GY_W,GY_H),d=im.data,W=GY_W,H=GY_H,out=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=(y*W+x)*4;if(d[i+3]>40)continue;if(d[i+3-4]>40||d[i+3+4]>40||d[i+3-W*4]>40||d[i+3+W*4]>40)out.push(i)}out.forEach(i=>{d[i]=24;d[i+1]=20;d[i+2]=37;d[i+3]=255});o.putImageData(im,0,0)}
 // Locations need this many machines before you can move there.
 const gyLocNeed=i=>Math.min(GY_MACH.length,i*2);
-// Where each machine stands in the room (top-back corner of its footprint). Machines are drawn at their design spot and moved here.
-const GY_AT={'Yoga mat':[2,3.2],'Dumbbell rack':[2.4,.2],'Flat bench':[2.4,1.6],'Kettlebells':[5,4],'Plant':[6,6],'Pull-up bar':[0,.4],'Squat rack':[6,1.6],'Barbell and plates':[6.05,1.1],'Treadmill':[.4,4.4],'Rowing machine':[3,8.2],'Cable tower':[6.9,.2],'Punching bag':[8,4],'Exercise bike':[8,5.4],'Leg press':[7.8,1.8],'Mirror':[2.4,0],'Speaker':[8.4,.2],'Water cooler':[7.2,7.2],'Trophy cabinet':[.3,.2],'O2 altitude chamber':[.3,7.8],'Cryo pod':[9.2,7.6],'VR bike':[10.6,4],'Robot spotter':[11,1.4],'Hologram coach':[8.8,10.2],'Anti-gravity treadmill':[4.6,9.4]};
-const gyAt=m=>GY_AT[m.n]||[m.k[0],m.k[1]];
-// The room size a machine needs: its far edge plus a little space.
-const gyNeedN=m=>{const a=gyAt(m);return Math.ceil(Math.max(a[0]+m.k[2],a[1]+m.k[3])+.2)};
+const gyNeedN=m=>m.need||7;
 const gyLocFor=n=>GY_NS.findIndex(v=>v>=n);
-function gyRoom(cv,g){const c=cv.getContext('2d');c.clearRect(0,0,GY_W,GY_H);const li=g.loc||0,L=GY_LOC[li]||GY_LOC[0];gySize(li);L.bg(c);
+function gyRoom(cv,g){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,GY_W,GY_H);const li=g.loc||0,L=GY_LOC[li]||GY_LOC[0];gySize(li);
+ // background scenes are drawn on a 240 x 176 plan and doubled
+ c.setTransform(2,0,0,2,0,0);L.bg(c);c.setTransform(1,0,0,1,0,0);
  GY_SC=true;gyGround(c,li);gyFloorDraw(c,g.f||0);gyWallDraw(c,g.w||0);
- gyQL(c,5.4,8.8,2.4,5,'#6e5a46');gyQL(c,5.6,8.6,2.6,4.8,'#9fd3f2');gyQL(c,5.6,8.6,3.8,4.8,'#b9e0f6');gyQL(c,7.05,7.15,2.6,4.8,'#6e5a46');
- gyQR(c,5.6,9.2,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(6.05,0,4.85);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*2,s0[1]+k+j,2,1,'#ffd166')}}));ci+=4});
- GY_SC=false;gyShelves(c);
- const N=GY_N,lp=[N*.5+1,N-1.8],own=GY_MACH.slice(0,g.m||0).filter(m=>gyNeedN(m)<=N);
- const items=own.map(m=>{const a=gyAt(m);return{z:m.wall?-1:a[0]+m.k[2]/2+a[1]+m.k[3]/2,m,dx:a[0]-m.k[0],dy:a[1]-m.k[1]}});items.push({z:lp[0]+lp[1],lift:1});
- const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');
- items.sort((p,q)=>p.z-q.z).forEach(it=>{o.clearRect(0,0,GY_W,GY_H);let ox=0,oy=0;if(it.lift){const p=gyP(lp[0],lp[1]);pxF(c,p[0]-5,p[1],11,1,'rgba(24,20,37,.35)');pxSprite(o,p[0]-6,p[1]-18,GY_LIFT,{h:PC.choc,s:PC.skin,S:PC.skin2,e:PC.ink,b:PC.deep,k:PC.ink,d:PC.slate})}
-  else{it.m.d(o);if(!it.m.wall)gyOutline(o);ox=Math.round((it.dx-it.dy)*GY_U);oy=Math.round((it.dx+it.dy)*GY_U/2)}c.drawImage(oc,ox,oy)});
- GY_SC=true;const wt=GY_WALLS[g.w||0];gyBox(c,10,0,0,.18,10.18,.3,wt.t,wt.l,wt.r);gyBox(c,0,10,0,10,.18,.3,wt.t,wt.l,wt.r);gyDeco(c,li);GY_SC=false;pxQuant(c,GY_W,GY_H)}
+ gyQR(c,5.6,9.2,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(6.05,0,4.75);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*3,s0[1]+Math.round(k*1.5)+j*2,3,2,'#ffd166')}}));ci+=4});
+ GY_SC=false;pxQuant(c,GY_W,GY_H);gyShelves(c);
+ const N=GY_N,own=GY_MACH.slice(0,g.m||0).filter(m=>gyNeedN(m)<=N),mat=own.find(m=>m.n==='Yoga mat'),lp=mat?[mat.at[0]+.2,mat.at[1]+.1]:[N*.5,N*.62],ts=[N*.18+.6,N-.7];
+ const pos=m=>m.corner?[N-.8,N-.8]:m.at,items=own.map(m=>({z:pos(m)[0]+pos(m)[1],m,at:pos(m)}));items.push({z:lp[0]+lp[1]+.01,lift:1});items.push({z:ts[0]+ts[1],tro:1});
+ const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');o.imageSmoothingEnabled=false;
+ items.sort((p,q)=>p.z-q.z).forEach(it=>{if(it.lift){const p=gyP(lp[0],lp[1]),s2=gyLifter();pxF(c,Math.round(p[0]-6),Math.round(p[1]),12,2,'rgba(24,20,37,.3)');gyDrawSpr(c,s2,p[0],p[1]);return}
+  if(it.tro){gyTrophyStand(c,ts[0],ts[1]);return}const m=it.m;
+  if(m.spr){const s2=gyImg(m.spr,m.tint);if(s2){const p=gyP(it.at[0],it.at[1]);gyDrawSpr(c,s2,p[0],p[1])}return}
+  o.clearRect(0,0,GY_W,GY_H);GY_FN[m.fn](o,it.at[0],it.at[1]);if(m.fn!=='kb'&&m.fn!=='holo'&&m.fn!=='ag')gyOutline(o);c.drawImage(oc,0,0)});
+ GY_SC=true;const wt=GY_WALLS[g.w||0];gyBox(c,10,0,0,.18,10.18,.3,wt.t,wt.l,wt.r);gyBox(c,0,10,0,10,.18,.3,wt.t,wt.l,wt.r);gyDeco(c,li);GY_SC=false}
 
 /* ---------- Gym: state, coins and screens ---------- */
 const gyG=()=>{if(!S.gy||typeof S.gy!=='object')S.gy={m:0,w:0,f:0,loc:0,sp:0};return S.gy};
@@ -463,7 +486,7 @@ function gyWinCard(){const w=S.gwin;if(!w)return'';if(!w.shown){w.shown=1;setTim
  ${w.prs.length?`<div style="margin-top:8px">${w.prs.map(([n,wt,r])=>`<div style="font:500 14px var(--mono);color:#ffd166">New record · ${esc(n)} ${num(wt)?num(wt)+' kg × ':''}${r}</div>`).join('')}</div>`:''}
  ${w.ups.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${w.ups.map(([m,a,b])=>`<span style="font:500 12px var(--mono);background:#2c3447;border-radius:6px;padding:3px 7px">${GY_MN[m]} ${a||'-'} → ${b}</span>`).join('')}</div>`:''}
  ${(w.tr||[]).map(i=>`<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><img src="${gyCupIcon(i,1)}" width=33 height=39 style="image-rendering:pixelated"><small style="color:#fee761;margin:0">New trophy: lifted as much as ${gyTroName(i)} in total · +${i<10?100*(i+1):1000} coins</small></div>`).join('')}
- <div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #2c3447"><img src="${gyColIcon(w.drop,1)}" width=32 height=32 style="image-rendering:pixelated;background:#2c3447;border-radius:6px;padding:2px"><small style="color:#c9d4e3;margin:0">Found: <b style="color:${rr[1]}">${col[0]}</b> · ${rr[0]}${w.dup?' · double, +15 coins':''}</small></div>
+ <div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #2c3447"><img src="${gyColIcon(w.drop)}" width=48 height=48 style="image-rendering:pixelated;background:#2c3447;border-radius:6px;padding:2px;${gyColStyle(w.drop,1)}"><small style="color:#c9d4e3;margin:0">Found: <b style="color:${rr[1]}">${col[0]}</b> · ${rr[0]}${w.dup?' · double, +15 coins':''}</small></div>
  ${location.hash.startsWith('#/gym')?'':`<a class=btn href="#/gym" style="margin-top:10px;background:#2c3447;color:#fff;border:0">${ic('dumbbell',16)} Open your gym</a>`}</div>`}
 function gyTrainCard(){const st=gyStats(),g=gyG(),L=GY_LOC[g.loc||0],m=GY_MACH[g.m||0];setTimeout(gyPaint,0);
  return gyWinCard()+`<div class=card style="padding:10px"><div style="display:flex;justify-content:space-between;font:500 13px var(--mono);color:var(--t2);margin-bottom:6px"><span>Your gym · ${L.n}</span><span style="display:flex;align-items:center;gap:4px">${ic('coin',14)} ${r0(st.coins)}</span></div>
@@ -493,7 +516,7 @@ function vGym(){const st=gyStats(),g=gyG(),sel=S.gsel||'',L=GY_LOC[g.loc||0],vw=
  +fold('Records',exs.length+' template lifts',exs.length?exs.map(x=>{const md=gyMedal(x.prs);return`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hl)"><span style="flex:1;min-width:0"><b style="font-weight:500;display:block">${esc(x.n)}</b><small style="margin:0">${x.r?(num(x.w)?num(x.w)+' kg × ':'')+x.r+' · '+x.d:'not logged yet'}${x.sd&&x.lv.l?' · lv '+x.lv.l+' '+GY_RANK[x.lv.r]:''}</small></span>${md[0]?`<small style="margin:0;color:${md[1]};font-weight:600;white-space:nowrap">${md[0]} · ${x.prs} PR${x.prs>1?'s':''}</small>`:''}</div>`}).join(''):'<small>No workouts yet.</small>')
  +fold('Trophies and items',`${vs.done} trophies (+${r0(st.troCo)} coins) · ${own}/${GY_COL.length} items`,`<small style="margin:0">Lifted in total</small><div style="font:500 20px var(--mono)">${r0(st.vol)} kg</div><div class=bar style="height:8px;margin:6px 0"><i style="width:${pct}%;background:#e0a106"></i></div><small style="margin:0">Next trophy: ${vs.next[1]} (${r0(vs.next[0])} kg)</small>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px;margin:10px 0 14px">${Array.from({length:vs.done+2},(_,i)=>`<div style="text-align:center;${i>=vs.done?'opacity:.45':''}"><img src="${gyCupIcon(i,i<vs.done)}" width=33 height=39 style="image-rendering:pixelated"><small style="display:block;margin:2px 0 0;font-size:10px;line-height:1.2">${i<vs.done?gyTroName(i):'next: '+gyTroName(i)}<br>+${i<10?100*(i+1):1000} coins</small></div>`).join('')}</div><small style="margin:0">Trophies stand on the shelf in your gym and each pays coins once.</small><br><br>
-  <small style="margin:0">Items you find after workouts</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:6px">${GY_COL.map((x,i)=>{const n=st.col[i]||0;return`<div style="text-align:center"><img src="${gyColIcon(i,n>0)}" width=40 height=40 style="image-rendering:pixelated;background:var(--c2);border-radius:8px;padding:3px;${n?`box-shadow:inset 0 0 0 2px ${GY_RAR[x[1]][1]}`:''}"><small style="display:block;margin:2px 0 0;font-size:10px;line-height:1.2">${n?x[0]+(n>1?' ×'+n:''):'?'}</small></div>`}).join('')}</div>`)
+  <small style="margin:0">Items you find after workouts</small><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:6px">${GY_COL.map((x,i)=>{const n=st.col[i]||0;return`<div style="text-align:center"><img src="${gyColIcon(i)}" width=48 height=48 style="image-rendering:pixelated;background:var(--c2);border-radius:8px;padding:3px;${gyColStyle(i,n>0)};${n?`box-shadow:inset 0 0 0 2px ${GY_RAR[x[1]][1]}`:''}"><small style="display:block;margin:2px 0 0;font-size:10px;line-height:1.2">${n?x[0]+(n>1?' ×'+n:''):'?'}</small></div>`}).join('')}</div>`)
  +fold('Exercises and muscles','pick what each exercise trains',`<small>Tap an exercise to pick its muscles. This changes it in all your templates.</small>`+gyExEditor(gyTplNames()),!!S.gme)
  +fold('How it works','coins, levels and standards',`<div style="font-size:14px;color:var(--t2);line-height:1.6"><b>Levels.</b> Each template lift gets a level from your best estimated 1-rep max, compared with Strength Level averages for men at your bodyweight (${st.bw} kg, from the Body page). A muscle's level is the average of the template lifts where it is a main muscle. Helpers don't change the level. Every rank (Beginner, Novice, Intermediate, Advanced, Elite) has 30 levels, each about 1 to 2% stronger. In This week, helper sets count as indirect sets (half for the colour).<br><b>Coins.</b> 10 per set, but only if you waited the full rest time before it. Skipping sets or exercises is fine, you just earn less. +30 per PR, +5 per level up (at most 100 per workout), 2 per minute of a timed workout you did not skip. Workouts from before the game gave 5 per set once.<br><b>Gym.</b> Buy machines in order. Moving to a new location needs enough machines. Walls and floors upgrade separately.</div>`)}
 function gyPaint(){const g=gyG(),r=$('#gyr');if(r)gyRoom(r,g);const t=$('#gyt');if(t)gyRoom(t,g);const b=$('#gyb');if(b){const st=gyStats();if((S.gvw||'s')==='w'){gyBodyWeek(b,st,S.gsel||'')}else gyBodyDraw(b,st,S.gsel||'')}}
