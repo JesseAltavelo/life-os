@@ -294,58 +294,70 @@ function gyPine(c,x,y,a=PC.green,b=PC.pine,s=1){for(let i=0;i<5;i++){const w=Mat
 function gyCactus(c,x,y){pxF(c,x,y-20,4,20,PC.green);pxF(c,x-5,y-14,5,3,PC.green);pxF(c,x-5,y-18,3,6,PC.green);pxF(c,x+4,y-10,5,3,PC.green);pxF(c,x+6,y-15,3,7,PC.green);pxF(c,x+1,y-20,1,20,PC.lime);pxF(c,x+3,y-20,1,20,PC.pine)}
 function gyFish(c,x,y,col){pxF(c,x,y,8,4,col);pxF(c,x+1,y-1,6,1,col);pxF(c,x+1,y+4,6,1,col);pxPoly(c,[[x-4,y-2],[x,y+2],[x-4,y+6]],col);pxF(c,x+6,y+1,1,1,PC.ink)}
 function gySeaweed(c,x,y,h=22){for(let i=0;i<h;i++)pxF(c,x+Math.round(Math.sin(i/3)*2),y-i,2,1,i%4<2?PC.green:PC.lime)}
-function gyStars(c,n,seed,ymax=GY_H){const R=pxRand(seed);for(let i=0;i<n;i++){const x=Math.floor(R()*GY_W),y=Math.floor(R()*ymax);pxF(c,x,y,1,1,R()>.85?PC.sun:R()>.6?PC.mist:PC.white);if(R()>.95){pxF(c,x-1,y,3,1,PC.mist);pxF(c,x,y-1,1,3,PC.mist)}}}
+function gyStars(c,n,seed,ymax=176){const R=pxRand(seed);for(let i=0;i<n;i++){const x=Math.floor(R()*240),y=Math.floor(R()*ymax);pxF(c,x,y,1,1,R()>.85?PC.sun:R()>.6?PC.mist:PC.white);if(R()>.95){pxF(c,x-1,y,3,1,PC.mist);pxF(c,x,y-1,1,3,PC.mist)}}}
 function gyHouse(c,x,base,w,h,wall,roof){pxF(c,x,base-h,w,h,wall);pxF(c,x,base-h,w,1,tkSh(wall,.2));pxPoly(c,[[x-2,base-h],[x+w/2,base-h-Math.round(w*.45)],[x+w+2,base-h]],roof);pxF(c,x+3,base-h+4,4,4,PC.cyan);pxF(c,x+3,base-h+4,4,1,PC.white);pxF(c,x+w-7,base-h+4,4,4,PC.sun);pxF(c,x+w/2-2|0,base-6,4,6,PC.choc)}
-function gyMesa(c,x,base,w,h,col){pxF(c,x,base-h,w,h,col);pxF(c,x-2,base-h,w+4,2,tkSh(col,.15));for(let y=base-h+4;y<base;y+=4)pxF(c,x,y,w,1,tkSh(col,-.15));pxF(c,x+w-3,base-h,3,h,tkSh(col,-.25))}
+function gyPine2(c,x,base,h,a=PC.green,b=PC.pine){pxF(c,x-1,base-3,2,3,PC.choc);for(let k=0;k<3;k++){const t=base-3-k*h*.28,w=h*(.42-k*.1);pxPoly(c,[[x-w,t],[x,t-h*.42],[x+w,t]],b);pxPoly(c,[[x-w,t],[x,t-h*.42],[x,t]],a)}}
+// Mesa: sloped sides, a flat top, layered rock and a shaded right face.
+function gyMesa(c,x,base,w,h,col){pxPoly(c,[[x-3,base],[x+2,base-h],[x+w-2,base-h],[x+w+3,base]],col);pxPoly(c,[[x+w*.6,base],[x+w*.62,base-h],[x+w-2,base-h],[x+w+3,base]],tkSh(col,-.2));pxF(c,x+2,base-h,w-4,1,tkSh(col,.2));for(let y=base-h+3;y<base;y+=3)pxF(c,x+3,y,w-6,1,tkSh(col,-.1));return;pxF(c,x,base-h,w,h,col);pxF(c,x-2,base-h,w+4,2,tkSh(col,.15));for(let y=base-h+4;y<base;y+=4)pxF(c,x,y,w,1,tkSh(col,-.15));pxF(c,x+w-3,base-h,3,h,tkSh(col,-.25))}
 
 // Locations, in the order you unlock them. bg draws a real place behind the gym; base sets the block the gym stands on.
+// Locations, in the order you unlock them. Each scene is drawn on a 240 x 176 plan (shown at 3x; x 24-216 and y 17-158 are visible).
+// The gym's ground tile reaches about y 96 at its sides, so every scene puts its horizon higher (about y 62-82) and its own
+// ground all around the tile: the gym always stands on land, with the scenery behind it.
+const PW=240,PH=176;
+const gyTree=(c,x,base,r,a,b)=>{pxF(c,x-1,base-r,2,r,PC.choc);pxDisc(c,x,base-r-r/2|0,r,a);pxDisc(c,x-r/3|0,base-r-r/2-r/3|0,Math.max(2,r-2|0),b)};
 const GY_LOC=[
- {n:'Garage',p:0,base:'earth',bg(c){pxGrad(c,0,0,GY_W,96,[PC.sky,PC.cyan,PC.mist]);gyCloud(c,14,16,26);gyCloud(c,168,10);gyCloud(c,200,30,18);
-  for(let i=0;i<24;i++){const x=i*11-4,r=5+(i*7)%4;pxDisc(c,x,86-(i%3),r,i%2?PC.green:PC.pine)}
-  [[2,30,24,PC.sand,PC.rust],[40,26,20,PC.mist,PC.choc],[178,28,22,PC.tan,PC.rust],[212,30,24,PC.mist,PC.navy]].forEach(([x,w,h,a,b])=>gyHouse(c,x,96,w,h,a,b));
-  pxF(c,0,96,GY_W,80,PC.lime);for(let y=98,k=0;y<176;y+=3+(k>>1),k++)pxF(c,0,y,GY_W,1+(k>>2),PC.green);for(let x=0;x<GY_W;x+=6){pxF(c,x,92,1,5,PC.white)}pxF(c,0,93,GY_W,1,PC.white);
-  pxF(c,0,150,GY_W,4,PC.mist);pxF(c,0,154,GY_W,14,PC.slate);for(let x=0;x<GY_W;x+=18)pxF(c,x,160,9,1,PC.sun);pxF(c,0,168,GY_W,8,PC.mist)}},
- {n:'City rooftop',p:200,base:'building',bg(c){pxGrad(c,0,0,GY_W,120,[PC.navy,PC.wine,PC.pink,PC.rose,PC.gold]);pxDisc(c,40,92,9,PC.sun);
-  const R=pxRand(7);for(let i=0;i<22;i++){const x=i*11-4,h=18+Math.floor(R()*44),col=i%2?PC.slate:PC.navy;pxF(c,x,118-h,10,h+10,col);for(let y=122-h;y<118;y+=4)for(let wx=x+2;wx<x+9;wx+=3)if(R()>.55)pxF(c,wx,y,1,2,PC.sun)}
-  [[0,104,46],[192,100,48]].forEach(([x,top,w],k)=>{pxF(c,x,top,w,GY_H-top,PC.night);pxF(c,x,top-3,w,3,PC.steel);pxF(c,x,top,w,1,PC.slate);for(let y=top+8;y<GY_H;y+=9)for(let wx=x+4;wx<x+w-4;wx+=8)pxF(c,wx,y,4,5,R()>.4?PC.sun:PC.navy);
-   const tx=x+(k?30:8);pxF(c,tx,top-20,10,13,PC.brown);pxF(c,tx,top-21,10,2,PC.choc);for(let y=top-18;y<top-8;y+=3)pxF(c,tx,y,10,1,PC.choc);pxPoly(c,[[tx-1,top-21],[tx+5,top-26],[tx+11,top-21]],PC.choc);pxF(c,tx+1,top-7,1,4,PC.ink);pxF(c,tx+8,top-7,1,4,PC.ink);pxF(c,x+(k?8:30),top-8,8,5,PC.steel);pxF(c,x+(k?8:30),top-8,8,1,PC.mist)})}},
- {n:'Beach',p:450,base:'earth',bg(c){pxGrad(c,0,0,GY_W,84,[PC.sky,PC.cyan,PC.mist]);pxDisc(c,192,26,10,PC.sun);pxDisc(c,192,26,7,PC.white);gyCloud(c,20,18,28);gyCloud(c,120,10);
-  pxGrad(c,0,84,GY_W,40,[PC.deep,PC.sky,PC.cyan]);pxF(c,0,84,GY_W,1,PC.mist);pxPoly(c,[[150,84],[164,77],[176,79],[190,84]],PC.green);pxF(c,30,79,1,5,PC.ink);pxPoly(c,[[31,74],[31,83],[37,83]],PC.white);pxF(c,27,83,12,1,PC.crimson);
-  for(let y=88;y<124;y+=3)for(let x=(y*7)%13;x<GY_W;x+=15)pxF(c,x,y,4+(y>110?3:0),1,y>110?PC.white:PC.mist);
-  pxF(c,0,122,GY_W,3,PC.white);pxF(c,0,125,GY_W,51,PC.sand);const R=pxRand(4);for(let i=0;i<140;i++)pxF(c,Math.floor(R()*GY_W),125+Math.floor(R()*51),1,1,R()>.5?PC.tan:PC.white);gyPalm(c,14,150,1.2);gyPalm(c,224,160,1.3)}},
- {n:'Forest cabin',p:800,base:'earth',bg(c){pxGrad(c,0,0,GY_W,90,[PC.sky,PC.cyan,PC.mist]);gyCloud(c,30,14);gyCloud(c,170,22,18);pxRidge(c,GY_W,GY_H,[[30,62,.6],[120,56,.5],[210,60,.6]],PC.steel);
-  for(let i=0;i<40;i++)gyPine(c,i*6-4,92+(i%3),PC.green,PC.pine,.6);pxF(c,0,92,GY_W,84,PC.pine);for(let i=0;i<14;i++)gyPine(c,i*18-6,118+(i%2)*6,PC.green,PC.teal,1);
-  pxF(c,0,120,GY_W,56,PC.green);const R=pxRand(9);for(let i=0;i<120;i++)pxF(c,Math.floor(R()*GY_W),120+Math.floor(R()*56),1,1,R()>.5?PC.pine:PC.lime);for(let i=0;i<8;i++)gyPine(c,i*34-10,176-(i%2)*4,PC.lime,PC.green,1.4)}},
- {n:'Desert',p:1200,base:'earth',bg(c){pxGrad(c,0,0,GY_W,90,[PC.sky,PC.cyan,PC.sand]);pxDisc(c,40,28,9,PC.sun);pxDisc(c,40,28,6,PC.white);
-  gyMesa(c,4,92,34,22,PC.clay);gyMesa(c,58,92,18,14,PC.rust);gyMesa(c,180,92,40,26,PC.clay);gyMesa(c,150,92,14,10,PC.rust);pxF(c,0,90,GY_W,4,PC.tan);
-  pxWave(c,GY_W,GY_H,100,4,34,0,PC.tan,PC.sand);pxWave(c,GY_W,GY_H,124,5,26,40,PC.gold,PC.tan);pxWave(c,GY_W,GY_H,150,4,30,10,PC.tan,PC.sand);for(let y=130;y<176;y+=5)for(let x=(y%9);x<GY_W;x+=14)pxF(c,x,y,6,1,PC.clay);gyCactus(c,12,140);gyCactus(c,222,150);gyCactus(c,30,108)}},
- {n:'Mountain top',p:1700,base:'peak',bg(c){pxGrad(c,0,0,GY_W,110,[PC.deep,PC.sky,PC.cyan,PC.mist]);
-  pxMtn(c,GY_W,GY_H,[[20,58,1.1],[66,46,1],[178,52,1.1],[226,40,.9]],PC.steel,72);pxMtn(c,GY_W,GY_H,[[0,84,.8],[44,74,.9],[200,76,.9],[240,86,.8]],PC.slate,86);
-  pxF(c,0,104,GY_W,72,PC.white);for(let i=0;i<16;i++){const x=i*16-6,y=100+(i%3)*3;pxDisc(c,x,y,7,PC.white);pxDisc(c,x+3,y+3,6,PC.mist)}for(let y=118;y<176;y+=7)for(let x=(y%11);x<GY_W;x+=19)pxF(c,x,y,9,1,PC.mist)}},
- {n:'Arctic',p:2300,base:'ice',bg(c){pxGrad(c,0,0,GY_W,96,[PC.ink,PC.night,PC.navy,PC.slate]);gyStars(c,60,3,70);
-  for(let x=0;x<GY_W;x++){const y=22+Math.round(Math.sin(x/24)*9+Math.sin(x/9)*2);for(let k=0;k<14;k++)if((x+k)%2===0||k<4)pxF(c,x,y+k,1,1,k<4?PC.cyan:k<9?PC.lime:PC.green)}
-  pxF(c,0,96,GY_W,80,PC.mist);[[10,96,26,14],[56,96,16,9],[176,96,30,18],[214,96,18,10]].forEach(([x,b,w,h])=>{pxPoly(c,[[x,b],[x+w*.3,b-h],[x+w*.7,b-h*.8],[x+w,b]],PC.white);pxPoly(c,[[x+w*.5,b],[x+w*.7,b-h*.8],[x+w,b]],PC.steel)});
-  pxF(c,0,96,GY_W,1,PC.white);for(let y=104;y<176;y+=6)for(let x=(y*3)%17;x<GY_W;x+=21)pxF(c,x,y,10,1,PC.white);pxGrad(c,0,140,GY_W,36,[PC.mist,PC.white])}},
- {n:'Volcano',p:3000,base:'lava',bg(c){pxGrad(c,0,0,GY_W,100,[PC.ink,PC.plum,PC.crimson,PC.rust]);for(let i=0;i<10;i++)pxDisc(c,176+((i*13)%30)-15,26-i*2,6+i%3,i%2?PC.slate:PC.navy);
-  pxPoly(c,[[120,100],[170,42],[188,42],[240,100]],PC.plum);pxPoly(c,[[179,42],[188,42],[240,100],[200,100]],PC.ink);pxF(c,170,40,18,3,PC.orange);for(let k=0;k<50;k++){const y=44+k,x=178+Math.round(Math.sin(k/5)*3)-Math.floor(k*.2);pxF(c,x,y,2,1,k%3?PC.orange:PC.sun)}
-  const R=pxRand(9);for(let i=0;i<20;i++)pxF(c,168+Math.floor(R()*22),10+Math.floor(R()*30),1+Math.floor(R()*2),1,R()>.5?PC.sun:PC.orange);pxRidge(c,GY_W,GY_H,[[30,90,.5],[90,96,.4]],PC.plum);
-  pxF(c,0,100,GY_W,76,PC.ink);for(let i=0;i<60;i++)pxF(c,Math.floor(R()*GY_W),100+Math.floor(R()*76),2,1,PC.plum);for(let x=0;x<GY_W;x++){const y=150+Math.round(Math.sin(x/16)*6);pxF(c,x,y,1,4,PC.orange);pxF(c,x,y+1,1,2,PC.sun)}}},
- {n:'Under the sea',p:3800,base:'sand',bg(c){pxGrad(c,0,0,GY_W,110,[PC.cyan,PC.sky,PC.deep,PC.navy]);for(let k=0;k<5;k++){const x0=20+k*48;for(let y=0;y<100;y++){const x=x0+Math.floor(y*.35);if((x+y)%3===0)pxF(c,x,y,3,1,PC.cyan)}}
-  [[0,104,40,18],[60,106,30,10],[170,104,44,20],[220,106,30,12]].forEach(([x,b,w,h])=>{pxPoly(c,[[x,b],[x+w*.2,b-h],[x+w*.5,b-h*.6],[x+w*.8,b-h],[x+w,b]],PC.teal)});
-  gyFish(c,30,40,PC.gold);gyFish(c,196,58,PC.rose);gyFish(c,66,80,PC.sun);gyFish(c,150,30,PC.orange);const R=pxRand(5);for(let i=0;i<16;i++){const x=Math.floor(R()*GY_W),y=10+Math.floor(R()*90);pxF(c,x,y,2,2,PC.mist);pxF(c,x,y,1,1,PC.white)}
-  pxF(c,0,104,GY_W,72,PC.tan);for(let i=0;i<150;i++)pxF(c,Math.floor(R()*GY_W),104+Math.floor(R()*72),1,1,R()>.5?PC.sand:PC.brown);for(let i=0;i<9;i++)gySeaweed(c,6+i*28,140+(i%3)*12,24+(i%2)*8)}},
- {n:'Moon base',p:4700,base:'regolith',bg(c){pxF(c,0,0,GY_W,GY_H,PC.ink);gyStars(c,80,11,96);pxDisc(c,194,30,15,PC.deep);pxDisc(c,194,30,13,PC.sky);pxDisc(c,189,26,5,PC.lime);pxDisc(c,199,35,4,PC.green);pxF(c,184,22,9,2,PC.white);pxF(c,196,30,7,2,PC.white);
-  pxWave(c,GY_W,GY_H,94,3,40,0,PC.steel,PC.mist);[[14,96],[200,95]].forEach(([x,b])=>{pxDisc(c,x+8,b,8,PC.white);pxF(c,x,b,18,6,PC.steel);pxF(c,x+5,b-5,3,2,PC.cyan);pxF(c,x+10,b-5,3,2,PC.cyan)});pxF(c,32,92,26,2,PC.mist);
-  pxF(c,0,100,GY_W,76,PC.mist);[[30,140,10],[208,150,12],[100,170,8],[60,112,6],[180,116,7]].forEach(([x,y,r])=>{for(let yy=-Math.round(r/2);yy<=Math.round(r/2);yy++)for(let xx=-r;xx<=r;xx++)if(xx*xx/(r*r)+yy*yy*4/(r*r)<=1)pxF(c,x+xx,y+yy,1,1,yy<0?PC.slate:PC.steel)});
-  const R=pxRand(12);for(let i=0;i<80;i++)pxF(c,Math.floor(R()*GY_W),100+Math.floor(R()*76),1,1,R()>.5?PC.steel:PC.white)}},
- {n:'Space station',p:5700,base:'hull',bg(c){pxF(c,0,0,GY_W,GY_H,PC.ink);gyStars(c,90,13);for(let x=0;x<GY_W;x++){const y=Math.round(130+Math.pow((x-120)/150,2)*40);pxF(c,x,y,1,GY_H-y,PC.deep);pxF(c,x,y,1,2,PC.cyan);pxF(c,x,y+2,1,1,PC.sky);if(x%23<9)pxF(c,x,y+10+(x%7),6,2,PC.white);if(x%37<6)pxF(c,x,y+20,5,6,PC.green)}
-  pxF(c,0,74,GY_W,3,PC.steel);pxF(c,0,74,GY_W,1,PC.mist);for(let x=0;x<GY_W;x+=8){pxF(c,x,70,1,10,PC.slate)}[[6,52],[44,58],[186,52],[222,58]].forEach(([x,y])=>{pxF(c,x,y,26,18,PC.deep);for(let k=0;k<26;k+=4)pxF(c,x+k,y,1,18,PC.sky);pxF(c,x,y+8,26,1,PC.sky);pxF(c,x+12,y+18,2,6,PC.steel)})}},
- {n:'Mars',p:6800,base:'earth',bg(c){pxGrad(c,0,0,GY_W,92,[PC.clay,PC.tan,PC.sand]);pxDisc(c,52,26,4,PC.white);pxDisc(c,186,16,2,PC.mist);
-  gyMesa(c,0,94,40,24,PC.rust);gyMesa(c,190,94,50,30,PC.rust);gyMesa(c,150,94,20,12,PC.choc);[[64,94]].forEach(([x,b])=>{pxDisc(c,x+10,b,10,PC.mist);pxF(c,x,b,22,4,PC.steel);pxF(c,x+5,b-6,12,1,PC.white)});
-  pxF(c,0,94,GY_W,82,PC.clay);const R=pxRand(21);for(let i=0;i<120;i++)pxF(c,Math.floor(R()*GY_W),94+Math.floor(R()*82),2,1,R()>.5?PC.rust:PC.tan);for(let x=0;x<GY_W;x+=2){pxF(c,x,150+Math.round(x*.05),1,1,PC.choc);pxF(c,x,156+Math.round(x*.05),1,1,PC.choc)}[[20,130],[214,140],[40,166]].forEach(([x,y])=>{pxF(c,x,y,7,3,PC.choc);pxF(c,x+1,y-1,5,1,PC.rust)})}},
- {n:'Deep space',p:8000,base:'asteroid',bg(c){pxF(c,0,0,GY_W,GY_H,PC.ink);for(let y=0;y<GY_H;y++)for(let x=0;x<GY_W;x++){const v=Math.sin(x/37+y/29)*Math.cos(y/23-x/53)+Math.sin((x+y)/17)*.3;const b=PX_BAYER[(y%4)*4+(x%4)]/16;if(v>.62&&b<.6)pxF(c,x,y,1,1,PC.pink);else if(v>.4&&b<.5)pxF(c,x,y,1,1,PC.wine);else if(v<-.55&&b<.4)pxF(c,x,y,1,1,PC.deep)}gyStars(c,100,17);
-  for(let a=0;a<12.5;a+=.06){const r=2+a*1.6;pxF(c,Math.round(40+Math.cos(a)*r),Math.round(34+Math.sin(a)*r*.5),1,1,a<4?PC.white:PC.mist)}pxDisc(c,40,34,2,PC.white);
-  [[200,24,6],[222,60,3],[18,120,5],[226,140,7],[100,160,3]].forEach(([x,y,r])=>{pxDisc(c,x,y,r,PC.slate);pxDisc(c,x-1,y-1,Math.max(1,r-2),PC.steel);pxF(c,x+1,y+1,2,1,PC.navy)})}}];
+ {n:'Garage',p:0,base:'earth',bg(c){pxGrad(c,0,0,PW,82,[PC.sky,PC.cyan,PC.mist]);gyCloud(c,34,16,26);gyCloud(c,168,10);gyCloud(c,196,30,18);
+  for(let i=0;i<30;i++)pxDisc(c,i*9-4,74-(i%3),4+(i*7)%3,i%2?PC.green:PC.pine);
+  [[22,26,22,PC.sand,PC.rust],[188,28,24,PC.mist,PC.navy],[212,24,20,PC.tan,PC.choc]].forEach(([x,w,h,a,b])=>gyHouse(c,x,82,w,h,a,b));gyTree(c,58,82,7,PC.green,PC.lime);gyTree(c,176,82,6,PC.pine,PC.green);
+  pxF(c,0,82,PW,94,PC.lime);for(let y=84,k=0;y<138;y+=3+(k>>1),k++)pxF(c,0,y,PW,1+(k>>2),PC.green);for(let x=0;x<PW;x+=5)pxF(c,x,77,1,5,PC.white);pxF(c,0,78,PW,1,PC.white);
+  pxF(c,0,138,PW,5,PC.mist);pxF(c,0,143,PW,16,PC.slate);for(let x=0;x<PW;x+=16)pxF(c,x,150,8,1,PC.sun);
+  pxF(c,32,140,22,7,PC.red);pxF(c,36,136,13,5,PC.red);pxF(c,38,137,9,3,PC.cyan);pxDisc(c,37,147,2,PC.ink);pxDisc(c,50,147,2,PC.ink);pxF(c,54,142,2,2,PC.sun);
+  pxF(c,200,128,2,10,PC.slate);pxF(c,198,124,6,4,PC.red)}},
+ {n:'City rooftop',p:200,base:'building',bg(c){pxGrad(c,0,0,PW,120,[PC.navy,PC.wine,PC.pink,PC.rose,PC.gold]);pxDisc(c,52,96,9,PC.sun);
+  const R=pxRand(7);for(let i=0;i<27;i++){const x=i*9-4,h=14+Math.floor(R()*36);pxF(c,x,112-h,8,h+60,i%2?PC.slate:PC.navy);for(let y=114-h;y<112;y+=4)for(let wx=x+1;wx<x+7;wx+=3)if(R()>.6)pxF(c,wx,y,1,2,PC.sun)}
+  [[0,98,52],[192,92,48]].forEach(([x,top,w],k)=>{pxF(c,x,top,w,PH-top,PC.night);pxF(c,x,top-3,w,3,PC.steel);pxF(c,x,top,w,1,PC.slate);for(let y=top+8;y<PH;y+=9)for(let wx=x+4;wx<x+w-4;wx+=8)pxF(c,wx,y,4,5,R()>.4?PC.sun:PC.navy);
+   const tx=x+(k?30:28);pxF(c,tx,top-20,10,13,PC.brown);pxF(c,tx,top-21,10,2,PC.choc);for(let y=top-18;y<top-8;y+=3)pxF(c,tx,y,10,1,PC.choc);pxPoly(c,[[tx-1,top-21],[tx+5,top-26],[tx+11,top-21]],PC.choc);pxF(c,tx+1,top-7,1,4,PC.ink);pxF(c,tx+8,top-7,1,4,PC.ink);pxF(c,x+(k?8:36),top-8,8,5,PC.steel);pxF(c,x+(k?8:36),top-8,8,1,PC.mist)})}},
+ {n:'Beach',p:450,base:'earth',bg(c){pxGrad(c,0,0,PW,62,[PC.sky,PC.cyan,PC.mist]);pxDisc(c,186,22,10,PC.sun);pxDisc(c,186,22,7,PC.white);gyCloud(c,40,16,28);gyCloud(c,120,10);
+  pxGrad(c,0,62,PW,26,[PC.deep,PC.sky,PC.cyan]);pxF(c,0,62,PW,1,PC.mist);pxPoly(c,[[150,62],[160,56],[172,57],[186,62]],PC.green);pxF(c,62,57,1,5,PC.ink);pxPoly(c,[[63,52],[63,61],[69,61]],PC.white);pxF(c,59,61,12,1,PC.crimson);
+  for(let y=64;y<88;y+=3)for(let x=(y*7)%13;x<PW;x+=15)pxF(c,x,y,4+(y>78?3:0),1,y>78?PC.white:PC.mist);pxF(c,92,30,3,1,PC.ink);pxF(c,95,29,3,1,PC.ink);pxF(c,140,36,3,1,PC.ink);pxF(c,143,35,3,1,PC.ink);
+  pxF(c,0,86,PW,3,PC.white);pxF(c,0,89,PW,87,PC.sand);const R=pxRand(4);for(let i=0;i<180;i++)pxF(c,Math.floor(R()*PW),89+Math.floor(R()*87),1,1,R()>.5?PC.tan:PC.white);
+  gyPalm(c,34,134,1.3);gyPalm(c,206,142,1.4);pxF(c,198,108,1,14,PC.brown);pxPoly(c,[[188,110],[198,104],[208,110]],PC.red);pxPoly(c,[[193,110],[198,104],[203,110]],PC.white);pxF(c,186,120,14,4,PC.sky);pxF(c,186,120,14,1,PC.cyan)}},
+ {n:'Forest cabin',p:800,base:'earth',bg(c){pxGrad(c,0,0,PW,80,[PC.sky,PC.cyan,PC.mist]);gyCloud(c,40,14);gyCloud(c,170,22,18);pxRidge(c,PW,PH,[[30,54,.6],[120,48,.5],[210,52,.6]],PC.steel);
+  for(let i=0;i<48;i++)gyPine(c,i*5-4,82+(i%3),PC.green,PC.pine,.6);pxF(c,0,82,PW,94,PC.green);const R=pxRand(9);for(let i=0;i<160;i++)pxF(c,Math.floor(R()*PW),84+Math.floor(R()*92),1,1,R()>.6?PC.lime:R()>.3?PC.pine:PC.sun);
+  [[44,112,22],[196,110,24],[30,150,34],[214,156,36],[60,96,14],[182,94,14]].forEach(([x,b,h])=>gyPine2(c,x,b,h,PC.green,PC.pine));pxF(c,60,126,10,4,PC.choc);pxF(c,60,126,10,1,PC.brown);pxDisc(c,70,128,2,PC.tan)}},
+ {n:'Desert',p:1200,base:'earth',bg(c){pxGrad(c,0,0,PW,78,[PC.sky,PC.cyan,PC.sand]);pxDisc(c,52,26,9,PC.sun);pxDisc(c,52,26,6,PC.white);
+  gyMesa(c,22,79,30,18,PC.clay);gyMesa(c,58,79,14,10,PC.rust);gyMesa(c,168,79,34,22,PC.clay);gyMesa(c,206,79,16,12,PC.rust);pxF(c,0,77,PW,3,PC.tan);
+  pxWave(c,PW,PH,82,3,34,0,PC.tan,PC.sand);pxWave(c,PW,PH,100,4,26,40,PC.gold,PC.tan);pxWave(c,PW,PH,122,4,30,10,PC.tan,PC.sand);for(let y=108;y<176;y+=5)for(let x=(y%9);x<PW;x+=14)pxF(c,x,y,6,1,PC.clay);
+  gyCactus(c,36,128);gyCactus(c,206,140);gyCactus(c,196,96);pxDisc(c,58,140,3,PC.brown);pxDisc(c,58,140,2,PC.tan)}},
+ {n:'Mountain top',p:1700,base:'peak',bg(c){pxGrad(c,0,0,PW,100,[PC.deep,PC.sky,PC.cyan,PC.mist]);
+  pxMtn(c,PW,PH,[[24,52,1.1],[66,40,1],[180,46,1.1],[222,34,.9]],PC.steel,66);pxMtn(c,PW,PH,[[0,78,.8],[44,68,.9],[200,70,.9],[240,80,.8]],PC.slate,80);
+  pxF(c,0,96,PW,80,PC.white);for(let i=0;i<18;i++){const x=i*14-6,y=92+(i%3)*3;pxDisc(c,x,y,7,PC.white);pxDisc(c,x+3,y+3,6,PC.mist)}for(let y=112;y<176;y+=7)for(let x=(y%11);x<PW;x+=19)pxF(c,x,y,9,1,PC.mist)}},
+ {n:'Arctic',p:2300,base:'ice',bg(c){pxGrad(c,0,0,PW,82,[PC.ink,PC.night,PC.navy,PC.slate]);gyStars(c,60,3,60);
+  for(let x=0;x<PW;x++){const y=18+Math.round(Math.sin(x/24)*8+Math.sin(x/9)*2);for(let k=0;k<14;k++)if((x+k)%2===0||k<4)pxF(c,x,y+k,1,1,k<4?PC.cyan:k<9?PC.lime:PC.green)}
+  pxF(c,0,82,PW,94,PC.mist);[[30,82,20,12],[60,82,12,7],[176,82,24,14],[206,82,14,8]].forEach(([x,b,w,h])=>{pxPoly(c,[[x,b],[x+w*.3,b-h],[x+w*.7,b-h*.8],[x+w,b]],PC.white);pxPoly(c,[[x+w*.5,b],[x+w*.7,b-h*.8],[x+w,b]],PC.steel)});
+  pxF(c,0,82,PW,1,PC.white);for(let y=90;y<176;y+=6)for(let x=(y*3)%17;x<PW;x+=21)pxF(c,x,y,10,1,PC.white);[[44,96],[48,97],[52,96]].forEach(([x,y])=>{pxF(c,x,y,2,4,PC.ink);pxF(c,x,y+1,1,2,PC.white)})}},
+ {n:'Volcano',p:3000,base:'lava',bg(c){pxGrad(c,0,0,PW,86,[PC.ink,PC.plum,PC.crimson,PC.rust]);for(let i=0;i<10;i++)pxDisc(c,186+((i*13)%30)-15,22-i*2,6+i%3,i%2?PC.slate:PC.navy);
+  pxPoly(c,[[140,86],[180,40],[194,40],[234,86]],PC.plum);pxPoly(c,[[187,40],[194,40],[234,86],[206,86]],PC.ink);pxF(c,180,38,14,3,PC.orange);for(let k=0;k<44;k++){const y=42+k,x=186+Math.round(Math.sin(k/5)*3)-Math.floor(k*.2);pxF(c,x,y,2,1,k%3?PC.orange:PC.sun)}
+  const R=pxRand(9);for(let i=0;i<20;i++)pxF(c,178+Math.floor(R()*22),8+Math.floor(R()*30),1+Math.floor(R()*2),1,R()>.5?PC.sun:PC.orange);pxRidge(c,PW,PH,[[30,80,.5],[90,84,.4]],PC.plum);
+  pxF(c,0,86,PW,90,PC.ink);for(let i=0;i<80;i++)pxF(c,Math.floor(R()*PW),86+Math.floor(R()*90),2,1,PC.plum);for(let x=0;x<PW;x++){const y=146+Math.round(Math.sin(x/16)*5);pxF(c,x,y,1,4,PC.orange);pxF(c,x,y+1,1,2,PC.sun)}}},
+ {n:'Under the sea',p:3800,base:'sand',bg(c){pxGrad(c,0,0,PW,90,[PC.cyan,PC.sky,PC.deep,PC.navy]);for(let k=0;k<5;k++){const x0=30+k*44;for(let y=0;y<84;y++){const x=x0+Math.floor(y*.35);if((x+y)%3===0)pxF(c,x,y,3,1,PC.cyan)}}
+  [[10,88,40,16],[64,88,24,8],[168,88,40,18],[212,88,28,10]].forEach(([x,b,w,h])=>pxPoly(c,[[x,b],[x+w*.2,b-h],[x+w*.5,b-h*.6],[x+w*.8,b-h],[x+w,b]],PC.teal));
+  gyFish(c,40,34,PC.gold);gyFish(c,196,50,PC.rose);gyFish(c,70,66,PC.sun);gyFish(c,150,24,PC.orange);const R=pxRand(5);for(let i=0;i<16;i++){const x=24+Math.floor(R()*190),y=10+Math.floor(R()*76);pxF(c,x,y,2,2,PC.mist);pxF(c,x,y,1,1,PC.white)}
+  pxF(c,0,88,PW,88,PC.tan);for(let i=0;i<180;i++)pxF(c,Math.floor(R()*PW),88+Math.floor(R()*88),1,1,R()>.5?PC.sand:PC.brown);[[32,140],[44,120],[200,128],[212,150],[188,104],[52,104]].forEach(([x,y],i)=>gySeaweed(c,x,y,20+(i%2)*10));
+  pxF(c,196,150,12,7,PC.choc);pxF(c,196,148,12,3,PC.brown);pxF(c,201,151,2,2,PC.gold)}},
+ {n:'Moon base',p:4700,base:'regolith',bg(c){pxF(c,0,0,PW,PH,PC.ink);gyStars(c,80,11,80);pxDisc(c,192,28,14,PC.deep);pxDisc(c,192,28,12,PC.sky);pxDisc(c,187,24,5,PC.lime);pxDisc(c,197,33,4,PC.green);pxF(c,182,20,9,2,PC.white);pxF(c,194,28,7,2,PC.white);
+  pxWave(c,PW,PH,80,3,40,0,PC.steel,PC.mist);[[30,82],[188,81]].forEach(([x,b])=>{pxDisc(c,x+8,b,8,PC.white);pxF(c,x,b,18,5,PC.steel);pxF(c,x+5,b-5,3,2,PC.cyan);pxF(c,x+10,b-5,3,2,PC.cyan)});pxF(c,48,79,22,2,PC.mist);
+  pxF(c,0,86,PW,90,PC.mist);[[40,130,10],[200,140,12],[110,166,6],[66,104,6],[180,108,7]].forEach(([x,y,r])=>{for(let yy=-Math.round(r/2);yy<=Math.round(r/2);yy++)for(let xx=-r;xx<=r;xx++)if(xx*xx/(r*r)+yy*yy*4/(r*r)<=1)pxF(c,x+xx,y+yy,1,1,yy<0?PC.slate:PC.steel)});
+  const R=pxRand(12);for(let i=0;i<90;i++)pxF(c,Math.floor(R()*PW),86+Math.floor(R()*90),1,1,R()>.5?PC.steel:PC.white)}},
+ {n:'Space station',p:5700,base:'hull',bg(c){pxF(c,0,0,PW,PH,PC.ink);gyStars(c,90,13);for(let x=0;x<PW;x++){const y=Math.round(124+Math.pow((x-120)/150,2)*40);pxF(c,x,y,1,PH-y,PC.deep);pxF(c,x,y,1,2,PC.cyan);pxF(c,x,y+2,1,1,PC.sky);if(x%23<9)pxF(c,x,y+10+(x%7),6,2,PC.white);if(x%37<6)pxF(c,x,y+20,5,6,PC.green)}
+  pxF(c,0,70,PW,3,PC.steel);pxF(c,0,70,PW,1,PC.mist);for(let x=0;x<PW;x+=8)pxF(c,x,66,1,10,PC.slate);[[26,48],[52,54],[176,48],[202,54]].forEach(([x,y])=>{pxF(c,x,y,22,16,PC.deep);for(let k=0;k<22;k+=4)pxF(c,x+k,y,1,16,PC.sky);pxF(c,x,y+8,22,1,PC.sky);pxF(c,x+10,y+16,2,6,PC.steel)})}},
+ {n:'Mars',p:6800,base:'earth',bg(c){pxGrad(c,0,0,PW,80,[PC.clay,PC.tan,PC.sand]);pxDisc(c,58,24,4,PC.white);pxDisc(c,186,14,2,PC.mist);
+  gyMesa(c,22,81,32,18,PC.rust);gyMesa(c,176,81,38,22,PC.rust);gyMesa(c,150,81,14,9,PC.choc);pxDisc(c,72,80,9,PC.mist);pxF(c,63,80,20,3,PC.steel);pxF(c,68,75,10,1,PC.white);
+  pxF(c,0,80,PW,96,PC.clay);const R=pxRand(21);for(let i=0;i<140;i++)pxF(c,Math.floor(R()*PW),80+Math.floor(R()*96),2,1,R()>.5?PC.rust:PC.tan);for(let x=0;x<PW;x+=2){pxF(c,x,140+Math.round(x*.05),1,1,PC.choc);pxF(c,x,146+Math.round(x*.05),1,1,PC.choc)}[[36,120],[204,130],[48,154]].forEach(([x,y])=>{pxF(c,x,y,7,3,PC.choc);pxF(c,x+1,y-1,5,1,PC.rust)})}},
+ {n:'Deep space',p:8000,base:'asteroid',bg(c){pxF(c,0,0,PW,PH,PC.ink);for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){const v=Math.sin(x/37+y/29)*Math.cos(y/23-x/53)+Math.sin((x+y)/17)*.3;const b=PX_BAYER[(y%4)*4+(x%4)]/16;if(v>.62&&b<.6)pxF(c,x,y,1,1,PC.pink);else if(v>.4&&b<.5)pxF(c,x,y,1,1,PC.wine);else if(v<-.55&&b<.4)pxF(c,x,y,1,1,PC.deep)}gyStars(c,100,17);
+  for(let a=0;a<12.5;a+=.06){const r=2+a*1.6;pxF(c,Math.round(52+Math.cos(a)*r),Math.round(34+Math.sin(a)*r*.5),1,1,a<4?PC.white:PC.mist)}pxDisc(c,52,34,2,PC.white);
+  [[196,24,6],[214,60,3],[34,120,5],[210,140,7],[110,160,3]].forEach(([x,y,r])=>{pxDisc(c,x,y,r,PC.slate);pxDisc(c,x-1,y-1,Math.max(1,r-2),PC.steel);pxF(c,x+1,y+1,2,1,PC.navy)})}}];
 
 // The block under each gym. Faces: [top a, top b, left side, right side].
 const GY_GR=[[PC.lime,PC.green,PC.choc,PC.plum],[PC.mist,PC.steel,PC.navy,PC.night],[PC.sand,PC.tan,PC.tan,PC.brown],[PC.green,PC.pine,PC.choc,PC.plum],[PC.tan,PC.sand,PC.clay,PC.rust],[PC.steel,PC.slate,PC.slate,PC.navy],[PC.white,PC.mist,PC.mist,PC.steel],[PC.plum,PC.ink,PC.plum,PC.ink],[PC.sand,PC.tan,PC.tan,PC.brown],[PC.mist,PC.steel,PC.steel,PC.slate],[PC.steel,PC.slate,PC.slate,PC.navy],[PC.clay,PC.rust,PC.rust,PC.choc],[PC.slate,PC.navy,PC.slate,PC.navy]];
@@ -420,12 +432,16 @@ const GY_FN={
  holo(c,x,y){pxPoly(c,[gyP(x-.7,y-.7),gyP(x+.7,y-.7),gyP(x+.7,y+.7),gyP(x-.7,y+.7)],'rgba(44,232,245,.4)');const o=gyLifter(),p=gyP(x,y);c.save();c.globalAlpha=.55;c.drawImage(o.cv,Math.round(p[0]-o.ax),Math.round(p[1]-o.ay));c.globalAlpha=.35;c.fillStyle=PC.cyan;c.fillRect(Math.round(p[0]-o.ax),Math.round(p[1]-o.ay),o.cv.width,o.cv.height);c.restore()},
  ag(c,x,y){const o=gyImg('treadmill','#2ce8f5'),p=gyP(x,y);if(o)gyDrawSpr(c,o,p[0],p[1]);gyBox(c,x-.9,y-1.2,.3,1.8,2.4,2.2,'rgba(160,240,255,.22)','rgba(110,200,240,.28)','rgba(130,215,245,.25)')}};
 // Found items stand on a wall shelf (the three rarest, at pack size). Trophies stand on a wooden stand in the room.
-function gyShelves(c){let st;try{st=gyStats()}catch(e){return}
- // Found items: the three rarest on the left-wall shelf above the treadmill.
- const own=Object.keys(st.col).map(Number).sort((p,q)=>GY_COL[q][1]-GY_COL[p][1]||p-q).slice(0,3);
- if(own.length){gyBox(c,0,2.1,4.2,.55,4.2,.18,PC.sand,PC.tan,PC.brown);own.forEach((ci,k)=>{const x=GY_COL[ci],o=gyImg(x[2],x[3]?'#feae34':'');if(!o)return;const p=gyP(.3,2.8+k*1.4,4.38);gyDrawSpr(c,o,p[0],p[1])})}
- // Trophies: the three newest cups on the right-wall shelf above the dumbbell rack.
- if(st.tro){gyBox(c,2,0,4.3,2.9,.55,.18,PC.sand,PC.tan,PC.brown);const first=Math.max(0,st.tro-3);for(let i=first;i<st.tro;i++){const k=i-first,p=gyP(2.5+k*.95,.3,4.48),[g,G]=gyCupCol(i);GY_CUP.forEach((r,j)=>[...r].forEach((ch,q)=>{const col=ch==='g'?g:ch==='G'?G:ch==='b'?PC.choc:null;if(col)pxF(c,p[0]-9+q*2,p[1]-22+j*2,2,2,col)}))}}}
+// Some found items have a logical spot next to a machine (the gym bag by the lockers, gloves by the punching bag...).
+// They stand there once you own both. The rest go on the left-wall shelf, rarest first.
+const GY_SPOT={'Gym bag':['Lockers',.9,.9],'Shaker bottle':['Flat bench',.9,.7],'Boxing gloves':['Punching bag',.9,.5],'Jump rope':['Yoga mat',-.5,.8],'Foam roller':['Yoga mat',.7,-.6],'Medicine ball':['Plyo box',.9,.4],'Gym towel':['Treadmill',.7,1.2],'Kettlebell':['Kettlebells',.6,.8],'Dumbbells':['Dumbbell rack',.4,1.2]};
+function gyFloorItems(st,own){const out=[];Object.keys(st.col).map(Number).forEach(ci=>{const x=GY_COL[ci],sp=GY_SPOT[x[0]];if(!sp)return;const m=own.find(o=>o.m.n===sp[0]);if(!m)return;out.push({ci,at:[m.at[0]+sp[1],m.at[1]+sp[2]]})});return out}
+// Shelves grow with the room: about one place per 1.4 tiles of wall.
+function gyShelves(c,skip){let st;try{st=gyStats()}catch(e){return}const N=GY_N,cap=Math.max(3,Math.floor((N-2.8)/1.4)+1);
+ const own=Object.keys(st.col).map(Number).filter(ci=>!(skip||[]).includes(ci)).sort((p,q)=>GY_COL[q][1]-GY_COL[p][1]||p-q).slice(0,cap);
+ if(own.length){gyBox(c,0,2.1,4.2,.55,(cap-1)*1.4+1.5,.18,PC.sand,PC.tan,PC.brown);own.forEach((ci,k)=>{const x=GY_COL[ci],o=gyImg(x[2],x[3]?'#feae34':'');if(!o)return;const p=gyP(.3,2.8+k*1.4,4.38);gyDrawSpr(c,o,p[0],p[1])})}
+ // Trophies: the newest cups on the right-wall shelf above the strength wall.
+ const tc=Math.max(3,Math.floor((N-3)/.95));if(st.tro){const n=Math.min(st.tro,tc);gyBox(c,2,0,4.3,n*.95+.95,.55,.18,PC.sand,PC.tan,PC.brown);const first=st.tro-n;for(let i=first;i<st.tro;i++){const k=i-first,p=gyP(2.5+k*.95,.3,4.48),[g,G]=gyCupCol(i);GY_CUP.forEach((r,j)=>[...r].forEach((ch,q)=>{const col=ch==='g'?g:ch==='G'?G:ch==='b'?PC.choc:null;if(col)pxF(c,p[0]-9+q*2,p[1]-22+j*2,2,2,col)}))}}}
 function gyTrophyStand(c,x,y){let st;try{st=gyStats()}catch(e){return}if(!st.tro)return;gyBox(c,x-.7,y-.45,0,1.4,.9,.55,PC.brown,PC.choc,PC.plum);gyBox(c,x-.72,y-.47,.55,1.44,.94,.08,PC.tan,PC.brown,PC.choc);
  const first=Math.max(0,st.tro-3);for(let i=first;i<st.tro;i++){const k=i-first,p=gyP(x-.45+k*.45,y+.05,.63),[g,G]=gyCupCol(i);GY_CUP.forEach((r,j)=>[...r].forEach((ch,q)=>{const col=ch==='g'?g:ch==='G'?G:ch==='b'?PC.choc:null;if(col)pxF(c,p[0]-9+q*2,p[1]-22+j*2,2,2,col)}))}}
 // Each machine gets a 1-pixel dark outline, like a hand-made sprite.
@@ -440,12 +456,12 @@ function gyRoom(cv,g){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;
  c.setTransform(3,0,0,3,-72,-52);L.bg(c);c.setTransform(1,0,0,1,0,0);
  GY_SC=true;gyGround(c,li);gyFloorDraw(c,g.f||0);gyWallDraw(c,g.w||0);
  gyQR(c,5.6,9.2,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(6.05,0,4.75);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*3,s0[1]+Math.round(k*1.5)+j*2,3,2,'#ffd166')}}));ci+=4});
- GY_SC=false;pxQuant(c,GY_W,GY_H);gyShelves(c);
+ GY_SC=false;pxQuant(c,GY_W,GY_H);
  const N=GY_N,own=GY_MACH.slice(0,g.m||0).filter(m=>gyNeedN(m)<=N),mat=own.find(m=>m.n==='Yoga mat'),lp=mat?[mat.at[0]+.2,mat.at[1]+.1]:[N*.5,N*.62],ts=[N*.18+.6,N-.7];
- const pos=m=>m.corner?[N-.8,N-.8]:m.at,items=own.map(m=>({z:pos(m)[0]+pos(m)[1],m,at:pos(m)}));items.push({z:lp[0]+lp[1]+.01,lift:1});
+ const pos=m=>m.corner?[N-.8,N-.8]:m.at,items=own.map(m=>({z:pos(m)[0]+pos(m)[1],m,at:pos(m)}));let st0=null;try{st0=gyStats()}catch(e){}const fl=st0?gyFloorItems(st0,items):[];gyShelves(c,fl.map(f=>f.ci));fl.forEach(f=>items.push({z:f.at[0]+f.at[1]+.02,fi:f}));items.push({z:lp[0]+lp[1]+.01,lift:1});
  const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');o.imageSmoothingEnabled=false;
  items.sort((p,q)=>p.z-q.z).forEach(it=>{if(it.lift){const p=gyP(lp[0],lp[1]),s2=gyLifter();pxF(c,Math.round(p[0]-6),Math.round(p[1]),12,2,'rgba(24,20,37,.3)');gyDrawSpr(c,s2,p[0],p[1]);return}
-  if(it.tro){gyTrophyStand(c,ts[0],ts[1]);return}const m=it.m;
+  if(it.fi){const x=GY_COL[it.fi.ci],s2=gyImg(x[2],x[3]?'#feae34':'');if(s2){const p=gyP(it.fi.at[0],it.fi.at[1]);gyDrawSpr(c,s2,p[0],p[1])}return}const m=it.m;
   if(m.spr){const s2=gyImg(m.spr,m.tint);if(s2){const p=gyP(it.at[0],it.at[1]);gyDrawSpr(c,s2,p[0],p[1])}return}
   o.clearRect(0,0,GY_W,GY_H);GY_FN[m.fn](o,it.at[0],it.at[1]);if(m.fn!=='kb'&&m.fn!=='holo'&&m.fn!=='ag')gyOutline(o);c.drawImage(oc,0,0)});
  GY_SC=true;const wt=GY_WALLS[g.w||0];gyBox(c,10,0,0,.18,10.18,.3,wt.t,wt.l,wt.r);gyBox(c,0,10,0,10,.18,.3,wt.t,wt.l,wt.r);gyDeco(c,li);GY_SC=false}
