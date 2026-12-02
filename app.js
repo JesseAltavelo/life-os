@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796242300';
+const BUILD='1796242394';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -448,8 +448,8 @@ function hkCard(){const d=hkLatest();if(!d&&!Object.keys(S.hk||{}).length)return
  +(r?`<small style="display:block;margin-top:8px">${r.lab}. ${r.tip}</small>`:`<small style="display:block;margin-top:8px">Readiness starts after 4 days of HRV or resting heart rate.</small>`)
  +`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--hl)">${st('7-day sleep',av?hkm(av):'-')}${st('Resting HR',x.rhr!=null?Math.round(x.rhr)+' bpm':'-')}${st('HRV',x.hrv!=null?Math.round(x.hrv)+' ms':'-')}</div>`
  +hkGot(d)+(x.o2||x.br?`<small style="display:block;margin-top:6px">${x.o2?'Blood oxygen '+Math.round(x.o2)+'%':''}${x.o2&&x.br?' · ':''}${x.br?'Breathing '+(+x.br).toFixed(1)+'/min':''}</small>`:'')+`</div>`}
-function hkGot(d){const x=hk(d),L=[['sl','sleep'],['dp','stages'],['rhr','resting HR'],['hrv','HRV'],['kc','active kcal'],['rd','Google readiness'],['gs','Google sleep score']],got=L.filter(([k])=>x[k]!=null).map(z=>z[1]),miss=L.filter(([k])=>x[k]==null&&!['rd','gs'].includes(k)).map(z=>z[1]);
- return`<small style="display:block;margin-top:8px;color:var(--m)">${x.at?'Received '+new Date(x.at).toTimeString().slice(0,5)+': ':''}${got.join(', ')||'nothing'}${miss.length?' · missing: '+miss.join(', '):''}${ready(d)?.g?' · readiness from Google Health':''}${x.sxe?'<br>Sleep list not readable. First line: '+esc(x.sxe):''}</small>`}
+function hkGot(d){const x=hk(d),L=[['sl','sleep'],['dp','stages'],['rhr','resting HR'],['hrv','HRV'],['kc','active kcal'],['br','breathing'],['o2','blood oxygen'],['rd','Google readiness'],['gs','Google sleep score']],got=L.filter(([k])=>x[k]!=null).map(z=>z[1]),miss=L.filter(([k])=>x[k]==null&&!['rd','gs','hrv'].includes(k)).map(z=>z[1]);
+ return`<small style="display:block;margin-top:8px;color:var(--m)">${S.steps[d]?'Steps '+S.steps[d].toLocaleString('en-GB')+' · ':''}${x.at?'Received '+new Date(x.at).toTimeString().slice(0,5)+': ':''}${got.join(', ')||'nothing'}${miss.length?' · missing: '+miss.join(', '):''}${ready(d)?.g?' · readiness from Google Health':''}${x.sxe?'<br>Sleep list not readable. First line: '+esc(x.sxe):''}</small>`}
 function hkWeekAvg(ws,k){const a=wdays(ws).map(d=>hk(d)[k]).filter(v=>v!=null&&isFinite(v)).map(Number);return a.length?hkMean(a):null}
 function hkWeekCard(ws){const p=addD(ws,-7),rows=[['sl','Sleep',v=>hkm(v),1],['rhr','Resting HR',v=>Math.round(v)+' bpm',-1],['hrv','HRV',v=>Math.round(v)+' ms',1]].map(([k,n,f,good])=>{const a=hkWeekAvg(ws,k),b=hkWeekAvg(p,k);if(a==null)return'';const dl=b!=null?a-b:null,ok=dl==null||Math.abs(dl)<(k==='sl'?10:1)?null:dl*good>0;
  return`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--hl)"><span>${n}</span><span style="font-family:var(--mono);font-size:14px;text-align:right">${f(a)}<small style="display:block;margin:0;font-size:12px;color:${ok==null?'var(--m)':ok?'var(--ok)':'var(--r)'}">${dl==null?'':(dl>0?'+':'−')+(k==='sl'?Math.round(Math.abs(dl))+' min':Math.round(Math.abs(dl))+(k==='rhr'?' bpm':' ms'))} vs last week</small></span></div>`}).join('');
