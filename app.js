@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796242394';
+const BUILD='1796242740';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -400,9 +400,11 @@ function hkFix(x){const K=['sl','dp','rm','li','aw'],has=K.filter(k=>x[k]!=null&
  ['rhr','hrv','br','o2','rd','gs'].forEach(k=>{if(x[k]!=null&&!(+x[k]>0))delete x[k]});return x}
 // Raw sleep samples from Shortcuts, one per line "Stage | start | end". Counts only real sleep stages,
 // merges overlaps (several sources, In Bed under the stages), and prefers detailed stages over plain "Asleep".
-function hkSleepParse(t){const L=String(t).split(/\n/).map(l=>l.split('|').map(x=>x.trim())).filter(p=>p.length>=3).map(([v,a,b])=>{const s=Date.parse(a),e=Date.parse(b);return{v:v.toLowerCase(),s,e}}).filter(x=>isFinite(x.s)&&isFinite(x.e)&&x.e>x.s&&x.e-x.s<16*36e5);
+function hkSleepParse(t){let L=String(t).split(/\n/).map(l=>l.split('|').map(x=>x.trim())).filter(p=>p.length>=3).map(([v,a,b])=>{const s=Date.parse(a),e=Date.parse(b);return{v:v.toLowerCase(),s,e}}).filter(x=>isFinite(x.s)&&isFinite(x.e)&&x.e>x.s&&x.e-x.s<16*36e5);
  if(!L.length)return null;const kind=v=>/deep/.test(v)?'dp':/rem/.test(v)?'rm':/core|light/.test(v)?'li':/awake/.test(v)?'aw':/bed/.test(v)?'bd':'as';
  const union=a=>{a=a.slice().sort((x,y)=>x.s-y.s);const o=[];a.forEach(x=>{const l=o[o.length-1];if(l&&x.s<=l.e)l.e=Math.max(l.e,x.e);else o.push({s:x.s,e:x.e})});return o},mins=a=>Math.round(union(a).reduce((m,x)=>m+(x.e-x.s),0)/6e4);
+ // Keep only the last sleep session (samples less than 3 h apart), so a window of several days still gives last night.
+ {const all=L.filter(x=>kind(x.v)!=='aw').sort((a,b)=>a.s-b.s);let cur=null;const ses=[];all.forEach(x=>{if(cur&&x.s-cur.e<3*36e5){cur.e=Math.max(cur.e,x.e)}else{cur={s:x.s,e:x.e};ses.push(cur)}});const last=ses.filter(z=>z.e-z.s>=2*36e5).pop()||ses.pop();if(last){const keep=L.filter(x=>x.e>last.s-60e3&&x.s<last.e+60e3);L.length=0;keep.forEach(x=>L.push(x))}}
  const g={};L.forEach(x=>{const k=kind(x.v);(g[k]=g[k]||[]).push(x)});const det=['dp','rm','li'].some(k=>g[k]),asl=[...(g.dp||[]),...(g.rm||[]),...(g.li||[]),...(det?[]:(g.as||[]))];
  const src=asl.length?asl:(g.bd||[]);if(!src.length)return null;const r={sl:mins(src)};if(det){['dp','rm','li'].forEach(k=>r[k]=g[k]?mins(g[k]):0)}if(g.aw)r.aw=mins(g.aw);
  r.bed=Math.min(...src.map(x=>x.s));r.wk=Math.max(...src.map(x=>x.e));return r}
