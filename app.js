@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796237689';
+const BUILD='1796238435';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -618,10 +618,9 @@ const SUGG={'finance and business':[['Acquired','Podcast'],['How I Built This','
  'society and how the world works':[['Freakonomics Radio','Podcast'],['The Economist Podcasts','Podcast'],['The Rest Is Politics','Podcast'],['Sapiens Yuval Noah Harari','Audiobook']],
  'fun':[['SmartLess','Podcast'],["Conan O'Brien Needs a Friend",'Podcast'],['Off Menu','Podcast']],
  'wisdom, nature':[['The Tim Ferriss Show','Podcast'],['On Being with Krista Tippett','Podcast'],['The Overstory','Audiobook']]};
-// Finding something new to listen to for today's theme: a ready prompt for Claude, and the Listen Notes podcast directory.
+// Finding something new to listen to for today's theme: a ready prompt for Claude.
 const podFind=a=>{if(!a)return'';const q=`Suggest 3 real podcast episodes (under 60 minutes) that teach me something about ${a}. I work in sales, GTM and AI for small businesses and I like practical, story-driven episodes. For each: show, episode title, length, and one line on what I will learn. Only episodes that exist on Spotify.`;
- return`<a href="https://claude.ai/new?q=${encodeURIComponent(q)}" target=_blank style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--hl);color:inherit;text-decoration:none"><span style="display:flex;flex:none;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:#d97757;color:#fff">${ic('zap',14)}</span><span style="flex:1;min-width:0"><span style="display:block;font-size:14px">Ask Claude for 3 episodes</span><small style="margin:0">picked for today's theme and your work</small></span>${ic('chev',16)}</a>
- <a href="https://www.listennotes.com/search/?q=${encodeURIComponent(a)}&type=episode&len_max=60" target=_blank style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--hl);color:inherit;text-decoration:none"><span style="display:flex;flex:none;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:var(--c2);color:var(--t2)">${ic('list',14)}</span><span style="flex:1;min-width:0"><span style="display:block;font-size:14px">Browse episodes on Listen Notes</span><small style="margin:0">a search engine for every podcast</small></span>${ic('chev',16)}</a>`};
+ return`<a href="https://claude.ai/new?q=${encodeURIComponent(q)}" target=_blank style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--hl);color:inherit;text-decoration:none"><span style="display:flex;flex:none;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:#d97757;color:#fff">${ic('zap',14)}</span><span style="flex:1;min-width:0"><span style="display:block;font-size:14px">Ask Claude for 3 episodes</span><small style="margin:0">picked for today's theme and your work</small></span>${ic('chev',16)}</a>`};
 const spURL=q=>'https://open.spotify.com/search/'+encodeURIComponent(q);
 const suggOf=a=>(SUGG[String(a||'').trim().toLowerCase()]||(a?[[a,'Search Spotify']]:[])).slice(0,3);
 const suggRows=a=>suggOf(a).map(([n,k])=>`<a href="${spURL(n)}" target=_blank style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--hl);color:inherit;text-decoration:none"><span style="display:flex;flex:none;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:#1db954;color:#fff">${ic('play',14)}</span><span style="flex:1;min-width:0"><span style="display:block;font-size:14px">${esc(n)}</span><small style="margin:0">${k}</small></span>${ic('chev',16)}</a>`).join('');
