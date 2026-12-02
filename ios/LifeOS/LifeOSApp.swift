@@ -41,6 +41,7 @@ struct SendHealthIntent: AppIntent {
     @Parameter(title: "Active energy (kcal)") var kcal: Double?
     @Parameter(title: "Exercise minutes") var ex: Double?
     @Parameter(title: "Steps") var steps: Double?
+    @Parameter(title: "Sleep samples", description: "One per line: stage | start | end") var sleepList: String?
     @Parameter(title: "Readiness score (Google)") var gready: Double?
     @Parameter(title: "Sleep score (Google)") var gsleep: Double?
     @Parameter(title: "Workouts", description: "One per line: name, minutes, kcal") var workouts: String?
@@ -55,6 +56,7 @@ struct SendHealthIntent: AppIntent {
         if let wake { v["wk"] = wake.timeIntervalSince1970 * 1000 }
         let day = PendingWater.day(date ?? .now)
         if let steps, steps > 0 { PendingSteps.set(day, Int(steps)) }
+        if let sleepList, !sleepList.isEmpty { v["sx"] = String(sleepList.prefix(20000)) }
         if let workouts, !workouts.isEmpty { v["wo"] = String(workouts.prefix(4000)) }
         if !v.isEmpty { PendingHealth.merge(day, v) }
         await MainActor.run { WebView.flushSteps() }
