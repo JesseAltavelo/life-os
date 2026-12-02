@@ -73,6 +73,9 @@ const GY_STD=[
 let GY_TM=null,GY_TMK='';
 // Template muscle field: main muscles, then "/", then helpers. Example: "quads glutes / lowback". Without "/" only the first is main.
 function gyTagMap(){const k=(S.cfg&&S.cfg.tpl)||'';if(GY_TM&&GY_TMK===k)return GY_TM;const o={};Object.values(tpls()).forEach(a=>a.forEach(e=>{if(e.m){const[mp,hp]=e.m.includes('/')?e.m.split('/'):[e.m.split(/[ ,]+/).filter(Boolean)[0]||'',e.m.split(/[ ,]+/).filter(Boolean).slice(1).join(' ')];const mn=mp.split(/[ ,]+/).filter(x=>GY_MN[x]),hl=(hp||'').split(/[ ,]+/).filter(x=>GY_MN[x]&&!mn.includes(x));if(mn.length||hl.length)o[e.n.toLowerCase()]={m:mn.concat(hl),n:Math.max(1,mn.length)}}}));GY_TM=o;GY_TMK=k;return o}
+// Movement family: links the same movement under different names.
+const GY_FAM=[['calf',/calf/i],['legraise',/leg raise|knee raise|toes to bar/i],['pulldown',/pull-?down/i],['pullup',/pull-?ups?|chin-?ups?/i],['row',/row/i],['facepull',/face ?pull/i],['rear',/rear.?delt|reverse fl/i],['lateral',/lateral|side raise/i],['shoulderpress',/shoulder press|overhead press|ohp|military|arnold/i],['incline',/incline.*(press|bench)/i],['chestpress',/bench|chest press|db press|dumbbell press|machine press|floor press/i],['hammer',/hammer/i],['legcurl',/leg curl|hamstring curl/i],['curl',/curl/i],['triceps',/tricep|push-?down|skull|kickback/i],['legpress',/leg press/i],['legext',/leg extension/i],['rdl',/romanian|\brdl\b|stiff/i],['deadlift',/deadlift/i],['hipthrust',/hip thrust|glute bridge/i],['lunge',/lunge|split squat|bulgarian|step-?up/i],['squat',/squat/i],['shrug',/shrug/i],['dip',/\bdips?\b/i]];
+const gyFam=n=>{const f=GY_FAM.find(x=>x[1].test(String(n)));return f?f[0]:''};
 function gyStd(n){return GY_STD.find(x=>x[0].test(String(n)))||null}
 function gyMus(n){const t=gyTagMap()[String(n).toLowerCase()];if(t)return t.m;const s=gyStd(n);return s?s[3].split(' '):[]}
 function gyMainN(n){const t=gyTagMap()[String(n).toLowerCase()];return t?t.n:1}
@@ -105,12 +108,17 @@ function gyStats(){const bw=gyBW(),L=S.log||[],k=L.length+'|'+bw+'|'+((S.cfg&&S.
  Object.values(ex).forEach(x=>{const sd=gyStd(x.n);x.sd=sd&&sd[1]?sd:null;x.mus=gyMus(x.n);x.lv=x.sd?gyLevel(x.b,gyThr(x.sd,bw)):{l:0,r:0,f:0}});
  // Template lifts. Each takes the best log of the same lift, also under an older name with the same strength standard
  // (for example "Incline DB press" for "Incline dumbbell press").
- const tl=[];Object.values(tpls()).forEach(arr=>arr.forEach(e=>{if(tl.some(t=>t.n===e.n))return;const sd=gyStd(e.n),std=sd&&sd[1]?sd:null;let best=null;
-  Object.values(ex).forEach(x=>{if(x.n.toLowerCase()===e.n.toLowerCase()||(std&&x.sd===std))if(!best||x.b>best.b)best=x});
-  const lv=std&&best?gyLevel(best.b,gyThr(std,bw)):{l:0,r:0,f:0};tl.push({n:e.n,sd:std,b:best?best.b:0,w:best?best.w:0,r:best?best.r:0,d:best?best.d:'',h:best?best.h:[],prs:best?best.prs:0,lv,mus:gyMus(e.n),mn:gyMainN(e.n)})}));
+ // Each template lift takes the best level among your logs of the same lift: the same name, the same strength standard,
+ // or the same movement under another name ("Calf raises" for "Standing calf raise"). Each log is rated against its own standard.
+ const tl=[];Object.values(tpls()).forEach(arr=>arr.forEach(e=>{if(tl.some(t=>t.n===e.n))return;const sd=gyStd(e.n),std=sd&&sd[1]?sd:null,fam=gyFam(e.n);let best=null,blv={l:0,r:0,f:0};
+  Object.values(ex).forEach(x=>{if(!(x.n.toLowerCase()===e.n.toLowerCase()||(std&&x.sd===std)||(fam&&gyFam(x.n)===fam)))return;const s2=x.sd||std;if(!s2)return;const lv=gyLevel(x.b,gyThr(s2,bw));if(!best||lv.l>blv.l){best=x;blv=lv}});
+  tl.push({n:e.n,sd:best&&best.sd?best.sd:std,b:best?best.b:0,w:best?best.w:0,r:best?best.r:0,d:best?best.d:'',h:best?best.h:[],prs:best?best.prs:0,lv:blv,mus:gyMus(e.n),mn:gyMainN(e.n),from:best&&best.n!==e.n?best.n:''})}));
  // A muscle's level = the average level of the template lifts where it is a main muscle (lifts not logged yet are left out).
  const mus={};GY_MUS.forEach(m=>mus[m]={l:0,r:0,f:0,list:[],any:false});
  tl.forEach(t=>t.mus.forEach((m,i)=>{if(!mus[m])return;mus[m].any=true;if(i<t.mn)mus[m].list.push(t)}));
+ // A muscle without any logged template lift falls back on older exercises where it was a main muscle, until you log the new ones.
+ GY_MUS.forEach(m=>{if(mus[m].list.some(t=>t.lv.l))return;let best=null,blv=null;Object.values(ex).forEach(x=>{const ms=gyMus(x.n),i=ms.indexOf(m);if(!x.sd||i<0)return;const lv=gyLevel(x.b,gyThr(x.sd,bw));if(i>=gyMainN(x.n)){lv.l=Math.max(1,lv.l-8);lv.r=Math.min(5,Math.floor((lv.l-1)/30));lv.f=((lv.l-1)%30)/30}if(!blv||lv.l>blv.l){best=x;blv=lv}});
+  if(best)mus[m].list.push({n:best.n,sd:best.sd,b:best.b,w:best.w,r:best.r,d:best.d,h:best.h,prs:best.prs,lv:blv,mus:gyMus(best.n),mn:gyMainN(best.n),from:'',old:1})});
  GY_MUS.forEach(m=>{const done=mus[m].list.filter(t=>t.sd&&t.lv.l);if(!done.length)return;const l=Math.round(done.reduce((a,t)=>a+t.lv.l,0)/done.length);mus[m].l=l;mus[m].r=Math.min(5,Math.floor((l-1)/30));mus[m].f=((l-1)%30)/30;mus[m].done=done.length});
  // This week: direct sets (main muscle) and indirect sets (helper muscle).
  const ws=weekStart(D()),wk={},wkD={},wkI={};GY_MUS.forEach(m=>{wk[m]=0;wkD[m]=0;wkI[m]=0});L.filter(l=>l.date>=ws).forEach(l=>(l.ex||[]).forEach(e=>{const mn=gyMainN(e.n),n=(e.s||[]).length;gyMus(e.n).forEach((m,i)=>{if(wk[m]==null)return;if(i<mn)wkD[m]+=n;else wkI[m]+=n;wk[m]=wkD[m]+wkI[m]})}));
@@ -458,7 +466,7 @@ function gyRoom(cv,g){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;
  gyQR(c,5.6,9.2,3.9,5.1,'#1f2433');let ci=0;const s0=gyP(6.05,0,4.75);[...'GYM'].forEach(ch=>{PX_FONT[ch].forEach((r,j)=>[...r].forEach((b,i)=>{if(b==='1'){const k=ci+i;pxF(c,s0[0]+k*3,s0[1]+Math.round(k*1.5)+j*2,3,2,'#ffd166')}}));ci+=4});
  GY_SC=false;pxQuant(c,GY_W,GY_H);
  const N=GY_N,own=GY_MACH.slice(0,g.m||0).filter(m=>gyNeedN(m)<=N),mat=own.find(m=>m.n==='Yoga mat'),lp=mat?[mat.at[0]+.2,mat.at[1]+.1]:[N*.5,N*.62],ts=[N*.18+.6,N-.7];
- const pos=m=>m.corner?[N-.8,N-.8]:m.at,items=own.map(m=>({z:pos(m)[0]+pos(m)[1],m,at:pos(m)}));let st0=null;try{st0=gyStats()}catch(e){}const fl=st0?gyFloorItems(st0,items):[];gyShelves(c,fl.map(f=>f.ci));fl.forEach(f=>items.push({z:f.at[0]+f.at[1]+.02,fi:f}));items.push({z:lp[0]+lp[1]+.01,lift:1});
+ const pos=m=>m.corner?[N-.8,N-.8]:m.at,items=own.map(m=>({z:pos(m)[0]+pos(m)[1],m,at:pos(m)}));items.push({z:lp[0]+lp[1]+.01,lift:1});
  const oc=GY_OC||(GY_OC=document.createElement('canvas'));oc.width=GY_W;oc.height=GY_H;const o=oc.getContext('2d');o.imageSmoothingEnabled=false;
  items.sort((p,q)=>p.z-q.z).forEach(it=>{if(it.lift){const p=gyP(lp[0],lp[1]),s2=gyLifter();pxF(c,Math.round(p[0]-6),Math.round(p[1]),12,2,'rgba(24,20,37,.3)');gyDrawSpr(c,s2,p[0],p[1]);return}
   if(it.fi){const x=GY_COL[it.fi.ci],s2=gyImg(x[2],x[3]?'#feae34':'');if(s2){const p=gyP(it.fi.at[0],it.fi.at[1]);gyDrawSpr(c,s2,p[0],p[1])}return}const m=it.m;
@@ -518,7 +526,7 @@ function gyShop(st,g){const row=(lbl,name,price,kind,ok,why)=>`<div style="displ
 function gyMusDetail(st,k){const m=st.mus[k],sh=m.l?gyShade(m.r,m.f):[192,203,220];
  const head=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-weight:500;font-size:17px">${GY_MN[k]}</b><span style="font:500 13px var(--mono)">${m.l?'level '+m.l+' · '+GY_RANK[m.r]:'not rated yet'}</span></div>${m.l?`<div class=bar style="height:8px;margin:6px 0"><i style="width:${Math.round(m.f*100)}%;background:rgb(${sh})"></i></div>`:''}`;
  if(!m.list.length)return head+`<small style="display:block">No exercise in your templates has this as a main muscle.</small><small style="display:block;margin:0">This week: ${st.wkD[k]} direct + ${st.wkI[k]} indirect sets</small>`;
- return head+`<small style="display:block;margin:0 0 4px">Average of ${m.list.length} template lift${m.list.length>1?'s':''} against Strength Level averages for your bodyweight:</small>`+m.list.map(t=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid var(--hl)"><small style="margin:0;color:var(--t)">${esc(t.n)}</small><small style="margin:0;font-family:var(--mono);white-space:nowrap">${!t.sd?'no standard':t.lv.l?'lv '+t.lv.l+' · '+GY_RANK[t.lv.r]:'not logged yet'}</small></div>${t.lv.l?`<small style="display:block;margin:0 0 2px">Best ${num(t.w)?num(t.w)+' kg × ':''}${t.r} · next level: ${gyNextTxt(t)}</small>`:''}`).join('')+`<small style="display:block;margin-top:6px">This week: ${st.wkD[k]} direct + ${st.wkI[k]} indirect sets</small>`}
+ return head+`<small style="display:block;margin:0 0 4px">Average of ${m.list.length} template lift${m.list.length>1?'s':''} against Strength Level averages for your bodyweight:</small>`+m.list.map(t=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid var(--hl)"><small style="margin:0;color:var(--t)">${esc(t.n)}${t.old?' (older exercise)':''}</small><small style="margin:0;font-family:var(--mono);white-space:nowrap">${!t.sd?'no standard':t.lv.l?'lv '+t.lv.l+' · '+GY_RANK[t.lv.r]:'not logged yet'}</small></div>${t.lv.l?`<small style="display:block;margin:0 0 2px">Best ${num(t.w)?num(t.w)+' kg × ':''}${t.r}${t.from?' (logged as '+esc(t.from)+')':''} · next level: ${gyNextTxt(t)}</small>`:''}`).join('')+`<small style="display:block;margin-top:6px">This week: ${st.wkD[k]} direct + ${st.wkI[k]} indirect sets</small>`}
 function vGym(){const st=gyStats(),g=gyG(),sel=S.gsel||'',L=GY_LOC[g.loc||0],vw=S.gvw||'s';setTimeout(gyPaint,0);
  const vs=gyVolStep(st.vol),pct=vs.prev?Math.round((st.vol-vs.prev[0])/(vs.next[0]-vs.prev[0])*100):Math.round(st.vol/vs.next[0]*100);
  const exs=st.tl.slice();
