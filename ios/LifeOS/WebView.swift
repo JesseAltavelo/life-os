@@ -34,8 +34,8 @@ struct WebView: UIViewRepresentable {
     /// Water added from the widget while the app was closed.
     /// Steps from the Shortcuts action (works even when the app has no Health access).
     static func flushSteps() {
-        let q = PendingSteps.take()
-        guard !q.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["steps": q]),
+        let q = PendingSteps.take(), h = PendingHealth.take()
+        guard !q.isEmpty || !h.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["steps": q, "hk": h]),
               let json = String(data: data, encoding: .utf8) else { return }
         run("window.lifeosHealth&&window.lifeosHealth(\(json))")
     }
@@ -78,6 +78,7 @@ struct WebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         var previewPlayer: AVAudioPlayer?
+        var dingPlayer: AVAudioPlayer?
         var observing = false
 
         // MARK: messages from the web app
@@ -162,6 +163,21 @@ struct WebView: UIViewRepresentable {
                                      return QuickItem(n: n, i: i, k: k, v: Int(num($0["v"])), h: $0["h"] == nil ? 215 : num($0["h"]))
                                  }).save()
                     WidgetCenter.shared.reloadAllTimelines()
+                }
+            case "ding":
+                // Timer ended while the app is open: a short sound mixed over music (music only dips).
+                let snd = (msg["snd"] as? String) ?? ""
+                let s = AVAudioSession.sharedInstance()
+                try? s.setCategory(.playback, options: [.mixWithOthers, .duckOthers])
+                try? s.setActive(true)
+                if let url = Bundle.main.url(forResource: snd.isEmpty ? "chime" : snd, withExtension: "caf") {
+                    dingPlayer = try? AVAudioPlayer(contentsOf: url)
+                    dingPlayer?.play()
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                    self?.dingPlayer?.stop(); self?.dingPlayer = nil
+                    try? s.setActive(false, options: .notifyOthersOnDeactivation)
+                    try? s.setCategory(.playback, options: [.mixWithOthers])
                 }
             case "preview":
                 let snd = (msg["snd"] as? String) ?? ""

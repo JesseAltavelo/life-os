@@ -19,6 +19,47 @@ struct SetStepsIntent: AppIntent {
     }
 }
 
+/// Shortcuts action: "Send health data". A personal automation reads Fitbit / Apple Health values
+/// (sleep, heart, HRV ...) and hands them to Life OS. Every field is optional; empty ones are skipped.
+struct SendHealthIntent: AppIntent {
+    static var title: LocalizedStringResource = "Send health data"
+    static var description = IntentDescription("Gives Life OS sleep, heart and recovery data for a day. Leave out what you do not have.")
+    static var openAppWhenRun = false
+    @Parameter(title: "Date") var date: Date?
+    @Parameter(title: "Sleep minutes") var sleep: Double?
+    @Parameter(title: "Deep sleep minutes") var deep: Double?
+    @Parameter(title: "REM sleep minutes") var rem: Double?
+    @Parameter(title: "Light sleep minutes") var light: Double?
+    @Parameter(title: "Awake minutes") var awake: Double?
+    @Parameter(title: "Bedtime") var bed: Date?
+    @Parameter(title: "Wake time") var wake: Date?
+    @Parameter(title: "Resting heart rate") var rhr: Double?
+    @Parameter(title: "HRV (ms)") var hrv: Double?
+    @Parameter(title: "Blood oxygen (%)") var spo2: Double?
+    @Parameter(title: "Breathing rate") var resp: Double?
+    @Parameter(title: "Skin temperature change") var temp: Double?
+    @Parameter(title: "Active energy (kcal)") var kcal: Double?
+    @Parameter(title: "Exercise minutes") var ex: Double?
+    @Parameter(title: "Steps") var steps: Double?
+    @Parameter(title: "Workouts", description: "One per line: name, minutes, kcal") var workouts: String?
+
+    func perform() async throws -> some IntentResult {
+        var v: [String: Any] = [:]
+        let nums: [(String, Double?)] = [("sl", sleep), ("dp", deep), ("rm", rem), ("li", light), ("aw", awake),
+                                         ("rhr", rhr), ("hrv", hrv), ("o2", spo2), ("br", resp), ("tp", temp),
+                                         ("kc", kcal), ("ex", ex)]
+        for (k, x) in nums { if let x, x.isFinite { v[k] = x } }
+        if let bed { v["bed"] = bed.timeIntervalSince1970 * 1000 }
+        if let wake { v["wk"] = wake.timeIntervalSince1970 * 1000 }
+        let day = PendingWater.day(date ?? .now)
+        if let steps, steps > 0 { PendingSteps.set(day, Int(steps)) }
+        if let workouts, !workouts.isEmpty { v["wo"] = String(workouts.prefix(4000)) }
+        if !v.isEmpty { PendingHealth.merge(day, v) }
+        await MainActor.run { WebView.flushSteps() }
+        return .result()
+    }
+}
+
 /// Native shell around the Life OS web app.
 /// The web app runs unchanged inside a WKWebView; it sends small messages
 /// (timer started, flight took off) that this shell turns into local

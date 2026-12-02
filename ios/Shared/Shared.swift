@@ -101,6 +101,22 @@ enum PendingSteps {
     }
 }
 
+/// Health values from the "Send health data" Shortcuts action, per day, waiting for the web app.
+enum PendingHealth {
+    static func merge(_ day: String, _ v: [String: Any]) {
+        let d = Shared.defaults
+        var q = (d?.dictionary(forKey: "pendingHealth") as? [String: [String: Any]]) ?? [:]
+        q[day] = (q[day] ?? [:]).merging(v) { _, new in new }
+        d?.set(q, forKey: "pendingHealth")
+    }
+    static func take() -> [String: [String: Any]] {
+        let d = Shared.defaults
+        let q = (d?.dictionary(forKey: "pendingHealth") as? [String: [String: Any]]) ?? [:]
+        d?.removeObject(forKey: "pendingHealth")
+        return q
+    }
+}
+
 enum PendingWater {
     static func day(_ d: Date = .now) -> String {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d)

@@ -1,6 +1,7 @@
 import AlarmKit
 import Foundation
 import SwiftUI
+import UIKit
 
 @available(iOS 26.0, *)
 struct RestMeta: AlarmMetadata {}
@@ -9,8 +10,31 @@ struct RestMeta: AlarmMetadata {}
 final class Alarms {
     static let shared = Alarms()
     private var currentID: UUID?
+    /// The wanted alarm. It is only scheduled while the app is in the background:
+    /// in the foreground the web app plays a short sound mixed over music instead.
+    private var want: (end: Double, title: String, sound: String)?
+
+    init() {
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let w = self.want, w.end > Date().timeIntervalSince1970 * 1000 + 1500 else { return }
+            let bg = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+            self.schedule(endMs: w.end, title: w.title, sound: w.sound)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { UIApplication.shared.endBackgroundTask(bg) }
+        }
+        nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.want != nil else { return }
+            self.schedule(endMs: 0, title: "")
+        }
+    }
 
     func set(endMs: Double, title: String, sound: String = "") {
+        want = endMs > 0 ? (endMs, title, sound) : nil
+        if UIApplication.shared.applicationState == .active { schedule(endMs: 0, title: ""); return }
+        schedule(endMs: endMs, title: title, sound: sound)
+    }
+
+    private func schedule(endMs: Double, title: String, sound: String = "") {
         guard #available(iOS 26.0, *) else { return }
         if let id = currentID { try? AlarmManager.shared.cancel(id: id); currentID = nil }
         guard endMs > 0 else { return }
