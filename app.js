@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796236496';
+const BUILD='1796237689';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -393,6 +393,12 @@ function moveActs(ds){const o=[];(S.mact&&S.mact[ds]||[]).forEach((a,i)=>{const 
 const moveTotal=ds=>Math.max((S.steps[ds]||0)+moveActs(ds).reduce((a,x)=>a+x.eq,0),Math.round((hk(ds).kc||0)*25));
 /* ---------- health data (Fitbit through Apple Health and the "Send health data" Shortcut) ---------- */
 const hk=d=>(S.hk&&S.hk[d])||{};
+// Shortcuts can hand over durations in hours, minutes or seconds: bring them all to minutes.
+function hkFix(x){const K=['sl','dp','rm','li','aw'],has=K.filter(k=>x[k]!=null&&isFinite(x[k])&&+x[k]>0);
+ if(has.length){const tot=x.sl!=null&&+x.sl>0?+x.sl:has.reduce((a,k)=>a+(+x[k]),0),f=tot>2000?1/60:tot<=24?60:1;if(f!==1)has.forEach(k=>x[k]=Math.round(+x[k]*f));}
+ if((x.sl==null||!(+x.sl>0))&&(x.dp!=null||x.rm!=null||x.li!=null))x.sl=(+x.dp||0)+(+x.rm||0)+(+x.li||0);
+ if(x.hrv!=null&&+x.hrv>0&&+x.hrv<1)x.hrv=Math.round(x.hrv*1000);if(x.o2!=null&&+x.o2>0&&+x.o2<=1)x.o2=Math.round(x.o2*100);
+ ['rhr','hrv','br','o2','rd','gs'].forEach(k=>{if(x[k]!=null&&!(+x[k]>0))delete x[k]});return x}
 function hkParseWo(t){return String(t).split(/\n|;/).map(l=>l.trim()).filter(Boolean).map(l=>{const n=(l.split(/,|\||\t/)[0]||'').replace(/[\d:.]+\s*(min|kcal|cal)?\s*$/i,'').trim()||'Workout';let rest=l.slice(l.indexOf(n)+n.length),min=0,kc=0;const hms=rest.match(/(\d+):(\d\d)(?::(\d\d))?/);if(hms){min=hms[3]!=null?+hms[1]*60+ +hms[2]:+hms[1];rest=rest.replace(hms[0],'')}const nums=(rest.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>+x.replace(',','.'));if(!min&&nums.length)min=nums.shift();if(min>600)min=min/60;kc=nums[0]||0;return{n,min:Math.round(min),kcal:Math.round(kc)}}).filter(w=>w.min>0).slice(0,12)}
 const hkWo=d=>((S.hk&&S.hk.wo&&S.hk.wo[d])||[]).filter(w=>!(/strength|weight|functional/i.test(w.n)&&(S.log||[]).some(l=>l.date===d)));
 const WO_EASY=/run|cycl|bik|row|swim|ellip|walk|hik|spin|cardio|stair/i,WO_HARD=/hiit|interval|4x4|bootcamp/i;
@@ -401,12 +407,13 @@ function hkTarget(){if(S.hk7)return;if(!Object.keys(S.hk||{}).some(d=>hk(d).sl))
 const hkMean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,hkSd=a=>{const m=hkMean(a);return a.length>1?Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)):0};
 function hkBase(d,k){const a=[];for(let i=1;i<=30;i++){const v=hk(addD(d,-i))[k];if(v!=null&&isFinite(v))a.push(+v)}return a}
 const hkCl=(v,a,b)=>Math.max(a,Math.min(b,v));
-function sleepScore(d){const x=hk(d),sl=+x.sl||0;if(!sl)return null;const T=480;let dur=50*Math.min(1,sl/T);
+function sleepScore(d){const x=hk(d),sl=+x.sl||0;if(x.gs>0)return Math.round(x.gs);if(!sl)return null;const T=480;let dur=50*Math.min(1,sl/T);
  const st=x.dp!=null&&x.rm!=null?25*Math.min(1,((+x.dp)+(+x.rm))/sl/.4):25*Math.min(1,sl/T)*.8;
  const rs=x.aw!=null?25*Math.max(0,1-(+x.aw)/(sl*.25)):20;return Math.round(hkCl(dur+st+rs,1,100))}
 // Readiness 1-100, modelled on Google Health / Fitbit Daily Readiness: HRV and resting heart rate against your own
 // 30-day baseline, plus sleep over the last 3 nights. Needs 4 days of data first.
-function ready(d){const x=hk(d),bh=hkBase(d,'hrv'),br=hkBase(d,'rhr'),parts=[];
+const rdLab=v=>v>=65?['Excellent','Ready for a hard session.']:v>=30?['Good','Train as planned, listen to your body.']:['Low','Take it easy: a light session or rest.'];
+function ready(d){const x=hk(d),bh=hkBase(d,'hrv'),br=hkBase(d,'rhr'),parts=[];if(x.rd>0){const v=Math.round(x.rd),[lab,tip]=rdLab(v);return{v,lab,tip,g:1,parts:{}}}
  if(x.hrv!=null&&bh.length>=4){const m=hkMean(bh),sd=Math.max(hkSd(bh),m*.05);parts.push([.4,hkCl(70+15*((+x.hrv-m)/sd),1,100),'hrv'])}
  if(x.rhr!=null&&br.length>=4){const m=hkMean(br),sd=Math.max(hkSd(br),1);parts.push([.3,hkCl(70+15*((m-x.rhr)/sd),1,100),'rhr'])}
  const sw=[.5,.3,.2],sl=[0,1,2].map(i=>+hk(addD(d,-i)).sl||0);if(sl[0]){let a=0,w=0;sl.forEach((v,i)=>{if(v){a+=v*sw[i];w+=sw[i]}});parts.push([.3,hkCl(a/w/480*100,1,100),'sleep'])}
@@ -430,10 +437,12 @@ function hkCard(){const d=hkLatest();if(!d&&!Object.keys(S.hk||{}).length)return
  const seg=(k,c,n)=>x[k]?`<i title="${n}" style="display:block;height:10px;flex:${x[k]};background:${c}"></i>`:'',stg=x.dp!=null?`<div style="display:flex;border-radius:5px;overflow:hidden;margin:8px 0 4px">${seg('aw','hsl(20 70% 70%)','Awake')}${seg('rm','hsl(200 60% 60%)','REM')}${seg('li','hsl(215 50% 75%)','Light')}${seg('dp','hsl(230 55% 40%)','Deep')}</div><small style="margin:0">${['aw:Awake','rm:REM','li:Light','dp:Deep'].map(z=>{const[k,n]=z.split(':');return x[k]!=null?n+' '+hkm(+x[k]):''}).filter(Boolean).join(' · ')}</small>`:'';
  const st=(n,v)=>`<div style="min-width:0"><small style="margin:0">${n}</small><b style="display:block;font:500 17px var(--mono)">${v}</b></div>`;
  return secH('moon','Sleep and recovery',`<small style="margin:0">${d===D()?'last night':'night before'}</small>`)+hkWarn(D())+`<div class=card>`
- +`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${st('Slept',hkm(x.sl))}${st('Sleep score',ss??'-')}${st('Readiness',r?r.v:'-')}</div>${stg}`
+ +`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${st('Slept',hkm(x.sl))}${st('Sleep score',ss??'-')}${st('Readiness',r?r.v:'-')}</div>${x.bed||x.wk?`<small style="display:block;margin:8px 0 0">${x.bed?'Bed '+new Date(+x.bed).toTimeString().slice(0,5):''}${x.bed&&x.wk?' · ':''}${x.wk?'Woke '+new Date(+x.wk).toTimeString().slice(0,5):''}</small>`:''}${stg}`
  +(r?`<small style="display:block;margin-top:8px">${r.lab}. ${r.tip}</small>`:`<small style="display:block;margin-top:8px">Readiness starts after 4 days of HRV or resting heart rate.</small>`)
  +`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--hl)">${st('7-day sleep',av?hkm(av):'-')}${st('Resting HR',x.rhr!=null?Math.round(x.rhr)+' bpm':'-')}${st('HRV',x.hrv!=null?Math.round(x.hrv)+' ms':'-')}</div>`
- +(x.o2||x.br?`<small style="display:block;margin-top:6px">${x.o2?'Blood oxygen '+Math.round(x.o2)+'%':''}${x.o2&&x.br?' · ':''}${x.br?'Breathing '+(+x.br).toFixed(1)+'/min':''}</small>`:'')+`</div>`}
+ +hkGot(d)+(x.o2||x.br?`<small style="display:block;margin-top:6px">${x.o2?'Blood oxygen '+Math.round(x.o2)+'%':''}${x.o2&&x.br?' · ':''}${x.br?'Breathing '+(+x.br).toFixed(1)+'/min':''}</small>`:'')+`</div>`}
+function hkGot(d){const x=hk(d),L=[['sl','sleep'],['dp','stages'],['rhr','resting HR'],['hrv','HRV'],['kc','active kcal'],['rd','Google readiness'],['gs','Google sleep score']],got=L.filter(([k])=>x[k]!=null).map(z=>z[1]),miss=L.filter(([k])=>x[k]==null&&!['rd','gs'].includes(k)).map(z=>z[1]);
+ return`<small style="display:block;margin-top:8px;color:var(--m)">${x.at?'Received '+new Date(x.at).toTimeString().slice(0,5)+': ':''}${got.join(', ')||'nothing'}${miss.length?' · missing: '+miss.join(', '):''}${ready(d)?.g?' · readiness from Google Health':''}</small>`}
 function hkWeekAvg(ws,k){const a=wdays(ws).map(d=>hk(d)[k]).filter(v=>v!=null&&isFinite(v)).map(Number);return a.length?hkMean(a):null}
 function hkWeekCard(ws){const p=addD(ws,-7),rows=[['sl','Sleep',v=>hkm(v),1],['rhr','Resting HR',v=>Math.round(v)+' bpm',-1],['hrv','HRV',v=>Math.round(v)+' ms',1]].map(([k,n,f,good])=>{const a=hkWeekAvg(ws,k),b=hkWeekAvg(p,k);if(a==null)return'';const dl=b!=null?a-b:null,ok=dl==null||Math.abs(dl)<(k==='sl'?10:1)?null:dl*good>0;
  return`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--hl)"><span>${n}</span><span style="font-family:var(--mono);font-size:14px;text-align:right">${f(a)}<small style="display:block;margin:0;font-size:12px;color:${ok==null?'var(--m)':ok?'var(--ok)':'var(--r)'}">${dl==null?'':(dl>0?'+':'−')+(k==='sl'?Math.round(Math.abs(dl))+' min':Math.round(Math.abs(dl))+(k==='rhr'?' bpm':' ms'))} vs last week</small></span></div>`}).join('');
@@ -977,7 +986,7 @@ setInterval(ftick,500);
 let NAT={};
 window.lifeosWater=q=>{S.wqid=S.wqid||[];let ch=0;(q||[]).forEach(x=>{if(!x||!x.d||S.wqid.includes(x.id))return;S.wqid.push(x.id);S.water[x.d]=Math.max(0,(S.water[x.d]||0)+(+x.ml||0));ch=1});S.wqid=S.wqid.slice(-50);if(ch){save();if(!document.activeElement.matches?.('input,textarea'))go()}};
 window.lifeosQuick=k=>{const h='#/'+({focus:'focus',train:'train',reflect:'meaning',todo:'todo'}[k]||'fuel');if(h==='#/fuel')S.fday=D();if(location.hash!==h)location.hash=h;else go();setTimeout(()=>{if(k==='steps'){const i=$('input[data-c=steps]');if(i){i.scrollIntoView({block:'center'});i.focus()}}else if(k==='food'){const hr=new Date().getHours(),mi=hr<11?0:hr<15?1:hr<21?2:3,b=$('#ft-lab-'+mi);if(b)b.scrollIntoView({block:'center'})}},250)};
-window.lifeosHealth=o=>{let ch=0;Object.entries((o&&o.steps)||{}).forEach(([d,n])=>{n=Math.round(+n||0);if(n>(S.steps[d]||0)){S.steps[d]=n;ch=1}});Object.entries((o&&o.hk)||{}).forEach(([d,v])=>{if(v&&typeof v==='object'&&/^\d{4}-\d\d-\d\d$/.test(d)){S.hk=S.hk||{};const{wo,...r}=v;S.hk[d]=Object.assign(S.hk[d]||{},r);if(typeof wo==='string'){S.hk.wo=S.hk.wo||{};S.hk.wo[d]=hkParseWo(wo)}ch=1}});hkTarget();S.hsync=Date.now();try{tkTick()}catch(e){}save();if(ch&&/#\/(fuel|plan|week|train|body)/.test(location.hash||'#/plan')&&!document.activeElement.matches?.('input,textarea'))go()};
+window.lifeosHealth=o=>{let ch=0;Object.entries((o&&o.steps)||{}).forEach(([d,n])=>{n=Math.round(+n||0);if(n>(S.steps[d]||0)){S.steps[d]=n;ch=1}});Object.entries((o&&o.hk)||{}).forEach(([d,v])=>{if(v&&typeof v==='object'&&/^\d{4}-\d\d-\d\d$/.test(d)){S.hk=S.hk||{};const{wo,...r}=v;S.hk[d]=hkFix(Object.assign(S.hk[d]||{},r));S.hk[d].at=Date.now();if(typeof wo==='string'){S.hk.wo=S.hk.wo||{};S.hk.wo[d]=hkParseWo(wo)}ch=1}});hkTarget();S.hsync=Date.now();try{tkTick()}catch(e){}save();if(ch&&/#\/(fuel|plan|week|train|body)/.test(location.hash||'#/plan')&&!document.activeElement.matches?.('input,textarea'))go()};
 function natInfo(){if(R){const n=R.steps[R.i+1];return{next:n?'Next: '+n[0]:'Last step',info:'Step '+(R.i+1)+' of '+R.steps.length}}const a=S.active;if(a){let tot=0,dn=0,nx='';a.ex.forEach(e=>e.s.forEach((x,i)=>{tot++;if(x.d)dn++;else if(!nx)nx=e.n+' · set '+(i+1)+' of '+e.s.length}));return{next:nx?'Next: '+nx:'Last set done',info:dn+' of '+tot+' sets done'}}return{next:'',info:''}}
 function natRisk(){const it=todayItems(D()).map(x=>{let p=x.st==='f'?1:0;if(x.st!=='f'){const m=String(x.v).replace(/,/g,'').match(/[\d.]+/g);if(m&&m.length>=2&&+m[1]>0)p=Math.min(1,+m[0]/+m[1])}return{n:x.n.replace(/ ml$| %$| near target/g,''),v:String(x.v||'').replace(/ · min .*/,'').replace(/ steps$/,''),p:Math.round(p*100)/100,w:x.k==='focus'||x.k==='train'?0:1}});return it.sort((a,b)=>a.p-b.p||a.w-b.w).slice(0,4).map(({w,...r})=>r)}
 function natEvents(){const t=D(),out=[];[t,addD(t,1)].forEach(d=>extOn(d).forEach(e=>{if(e.ad||e.e<Date.now())return;const b=bndE(e),k=evKey(e);out.push({t:e.t,s:e.s,e:e.e,h:b?typeHue(catOf(b)):215,l:!!b,r:'x/'+encodeURIComponent(k)+'/'+d})}));(S.todo||[]).forEach(x=>{if(x.done||!x.due||(x.due!==t&&x.due!==addD(t,1)&&!(x.due<t)))return;const day=x.due<t?t:x.due,st=x.time?new Date(day+'T'+x.time).getTime():new Date(day+'T00:00').getTime(),en=x.time?st+(x.dur||30)*6e4:new Date(day+'T23:59').getTime();if(en<Date.now()&&x.due>=t)return;out.push({t:(x.due<t?'Overdue: ':'☐ ')+x.t,s:st,e:Math.max(en,x.due<t?new Date(t+'T23:59').getTime():en),h:0,l:true,r:'t/'+x.id})});return out.sort((a,b)=>a.s-b.s).filter((e,i,a)=>a.findIndex(x=>x.s===e.s&&x.t===e.t)===i).slice(0,8)}
