@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796242740';
+const BUILD='1796277895';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -249,7 +249,7 @@ const themeOf=ds=>{const t=themes()[dow(ds)]||{};return dow(ds)===7&&(S.soc||{})
 const tpls=()=>{const o={};let c;lines(S.cfg.tpl).forEach(l=>{if(l[0]=='#'){c=l.slice(1).trim();o[c]=[]}else if(c){const[n,s,r,rest,m]=l.split('|').map(x=>x.trim());o[c].push({n,s:+s||3,r:r||'8-12',rest:+rest||90,m:m||''})}});return o};
 const diet=()=>{const o=[];let c;lines(S.cfg.diet).forEach(l=>{if(l[0]=='#'){const[n,t]=l.slice(1).split('|').map(x=>x.trim());c={n,t:t||'',items:[]};o.push(c)}else if(c){const[n,a,p,cb,f,kc]=l.split('|').map(x=>x.trim());c.items.push({n,a:a||'',p:+p||0,c:+cb||0,f:+f||0,kc:+kc||0})}});return o};
 const tot=a=>a.reduce((x,i)=>({p:x.p+i.p,c:x.c+i.c,f:x.f+i.f,k:x.k+i.kc}),{p:0,c:0,f:0,k:0});
-function dietPct(ds){const s=dk(ds).k,t=+S.cfg.kcalT;if(!s||!t)return 0;const r=s/t;return Math.min(r,1/r)}
+function dietPct(ds){const s=dk(ds).k,t=+S.cfg.kcalT;if(!s||!t)return 0;return Math.min(s/t,1)}
 const incs=()=>lines(S.cfg.inc).map(l=>{const[n,v]=l.split('|');return{n:n.trim(),l:+v||0}});
 const cats=()=>lines(S.cfg.cats).map(l=>{const[n,v,m]=l.split('|');return{n:n.trim(),l:+v||0,m:+m||0}});
 const mode=ds=>S.mode[ds]||'';
