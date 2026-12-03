@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796317707';
+const BUILD='1796322406';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -407,13 +407,15 @@ const azmOf=d=>{const x=(S.hk&&S.hk[d])||{};return x.az!=null?Math.round(+x.az):
 const azmT=()=>+S.cfg.azmT||86,azmMin=()=>+S.cfg.azmMin||43;
 /* ---------- Google Health sync through the Life OS helper (worker) ---------- */
 const ghBase=()=>{const p=S.gcal&&S.gcal.proxy;return p?(p.endsWith('/')?p:p+'/'):''};
-async function ghCall(path,body){const r=await fetch(new URL('gh',ghBase()),{method:'POST',headers:{'x-key':S.gcal.key||'','content-type':'application/json'},body:JSON.stringify(body?{path,method:'POST',body}:{path})});const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){j={error:t}}if(!r.ok)throw Error((j.error&&(j.error.message||j.error))||t||('HTTP '+r.status));return j}
+// Google sends AZM per heart zone. Fitbit counts fat burn minutes once and cardio and peak minutes twice.
+const azmPts=o=>o?(+o.sumInFatBurnHeartZone||0)+2*((+o.sumInCardioHeartZone||0)+(+o.sumInPeakHeartZone||0)):null;
+async function ghCall(path,body,retry){let r;try{r=await fetch(new URL('gh',ghBase()),{method:'POST',headers:{'x-key':S.gcal.key||'','content-type':'application/json'},body:JSON.stringify(body?{path,method:'POST',body}:{path})})}catch(e){if(!retry){await new Promise(z=>setTimeout(z,1500));return ghCall(path,body,1)}throw Error('No connection ('+e.message+')')}const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){j={error:t}}if(!r.ok)throw Error((j.error&&(j.error.message||j.error))||t||('HTTP '+r.status));return j}
 const ghCiv=d=>({date:{year:+d.slice(0,4),month:+d.slice(5,7),day:+d.slice(8,10)},time:{hours:0,minutes:0,seconds:0,nanos:0}});
 const ghDay=c=>c&&c.date?c.date.year+'-'+String(c.date.month).padStart(2,'0')+'-'+String(c.date.day).padStart(2,'0'):'';
 const ghNum=v=>{if(v==null)return null;if(typeof v!=='object')return isFinite(+v)?+v:null;const k=Object.keys(v),pick=k.find(x=>/sum$/i.test(x))||k.find(x=>isFinite(+v[x]));return pick!=null?ghNum(v[pick]):null};
 let ghBusy=0;
 async function ghSync(force){if(ghBusy||!ghBase()||!S.gcal.key)return;if(!force&&S.ghT&&Date.now()-S.ghT<6e5)return;ghBusy=1;const t=D(),d0=addD(t,-6),put=(d,k,v)=>{if(v==null||!isFinite(v))return;S.hk=S.hk||{};(S.hk[d]=S.hk[d]||{})[k]=v;S.hk[d].at=Date.now()},err=[],raw={};
- const roll=async(type,key,k)=>{try{const j=await ghCall('dataTypes/'+type+'/dataPoints:dailyRollUp',{range:{start:ghCiv(d0),end:ghCiv(addD(t,1))},windowSizeDays:1});raw[type]=j;(j.rollupDataPoints||[]).forEach(p=>{const d=ghDay(p.civilStartTime),v=ghNum(p[key]);if(d)put(d,k,v)})}catch(e){err.push(type+': '+e.message)}};
+ const roll=async(type,key,k)=>{try{const j=await ghCall('dataTypes/'+type+'/dataPoints:dailyRollUp',{range:{start:ghCiv(d0),end:ghCiv(addD(t,1))},windowSizeDays:1});raw[type]=j;(j.rollupDataPoints||[]).forEach(p=>{const d=ghDay(p.civilStartTime),v=key==='activeZoneMinutes'?azmPts(p[key]):ghNum(p[key]);if(d)put(d,k,v)})}catch(e){err.push(type+': '+e.message)}};
  const list=async(type,filter,fn,n)=>{try{const j=await ghCall('dataTypes/'+type+'/dataPoints?pageSize='+(n||50)+'&filter='+encodeURIComponent(filter));raw[type]=j;(j.dataPoints||[]).forEach(fn)}catch(e){err.push(type+': '+e.message)}};
  await roll('steps','steps','st');await roll('active-zone-minutes','activeZoneMinutes','az');await roll('active-energy-burned','activeEnergyBurned','kc');
  // Stand: hours today with 250+ steps (Fitbit's hourly activity)
