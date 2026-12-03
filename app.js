@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796296626';
+const BUILD='1796297199';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -419,7 +419,7 @@ async function ghSync(force){if(ghBusy||!ghBase()||!S.gcal.key)return;if(!force&
  await list('exercise','exercise.interval.civil_start_time >= "'+d0+'"',p=>{const z=p.exercise;if(!z||!z.interval)return;const d=D(new Date(z.interval.startTime)),ms=z.metricsSummary||{},dur=parseFloat(z.activeDuration)||((new Date(z.interval.endTime)-new Date(z.interval.startTime))/1e3);S.hk=S.hk||{};S.hk.wo=S.hk.wo||{};const w=S.hk.wo[d]=(S.hk.wo[d]||[]).filter(x=>x.id!==z.interval.startTime);w.push({id:z.interval.startTime,n:String(z.displayName||z.exerciseType||'Workout').replace(/_/g,' ').toLowerCase().replace(/^./,c=>c.toUpperCase()),min:Math.round(dur/60),kcal:Math.round(+ms.caloriesKcal||0),az:+ms.activeZoneMinutes||0})},25);
  Object.keys(S.hk||{}).forEach(d=>{const x=S.hk[d];if(x&&x.st!=null&&/^\d{4}-/.test(d)&&x.st>(S.steps[d]||0))S.steps[d]=Math.round(x.st)});
  S.ghT=Date.now();S.ghErr=err.slice(0,4);S.hsync=Date.now();try{S.ghRaw=JSON.stringify(raw).slice(0,4000)}catch(e){}ghBusy=0;try{tkTick()}catch(e){}save();if(/#\/(fuel|body|train|plan|trek|week)/.test(location.hash||'#/plan')&&!document.activeElement.matches?.('input,textarea'))go()}
-function ghCard(){const k=S.gcal||{};if(!k.proxy||!k.key)return`<small style="display:block;margin-top:8px;color:var(--m)">Google Health: fill in the worker address and to-do sync key in Settings › Google Calendar first.</small>`;
+function ghCard(){const k=S.gcal||{};if(!k.proxy||!k.key)return`<small style="display:block;margin-top:8px;color:var(--m)">Google Health: fill in the worker address and to-do sync key in More › Google Calendar sync first.</small>`;
  const con=ghBase()+'auth/start?k='+encodeURIComponent(k.key),ok=S.ghT&&!(S.ghErr||[]).length;
  return`<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><small style="margin:0;flex:1;min-width:140px;color:var(--m)">Google Health ${S.ghT?'synced '+new Date(S.ghT).toTimeString().slice(0,5):'not connected yet'}${(S.ghErr||[]).length?' · '+esc(S.ghErr[0]).slice(0,120):''}</small><button class=btn data-a=ghsync style="margin:0;min-height:34px">${ic('refresh',14)} Sync</button>${ok?'':`<a class=btn href="${esc(con)}" target=_blank rel=noopener style="margin:0;min-height:34px">Connect</a>`}</div>`}
 /* ---------- activity rings: Move (active kcal), Exercise (minutes), Stand (hours with 250+ steps) ---------- */
