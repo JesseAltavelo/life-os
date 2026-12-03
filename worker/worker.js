@@ -2,6 +2,7 @@
 // 1) Read proxy: fetches your Google Calendar secret iCal address (Google blocks direct browser access). Only calendar.google.com.
 // 2) To-do sync: writes ONLY your Life OS to-dos (tagged #lifeos-todo) to your main Google Calendar. Needs the KEY secret.
 const O='https://jessealtavelo.github.io',CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events/';
+const GH='https://www.googleapis.com/auth/googlehealth',SCOPES=['https://www.googleapis.com/auth/calendar.events',GH+'.activity_and_fitness.readonly',GH+'.sleep.readonly',GH+'.health_metrics_and_measurements.readonly'].join(' ');
 const pad=n=>String(n).padStart(2,'0'),hm=m=>pad(m/60|0)+':'+pad(m%60)+':00';
 async function token(env){const rt=await env.TOK.get('rt');if(!rt)throw Error('Not connected: open /auth/start?k=YOURKEY once');
  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:env.CID,client_secret:env.CSECRET,refresh_token:rt,grant_type:'refresh_token'})});
@@ -13,11 +14,17 @@ export default{async fetch(req,env){
  const url=new URL(req.url),p=url.pathname,h={'Access-Control-Allow-Origin':O,'Access-Control-Allow-Headers':'x-key,content-type','Access-Control-Allow-Methods':'GET,POST,DELETE,OPTIONS'};
  if(req.method==='OPTIONS')return new Response(null,{headers:h});
  if(p==='/auth/start'){if(url.searchParams.get('k')!==env.KEY)return new Response('wrong key',{status:403});
-  return Response.redirect('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:env.CID,redirect_uri:url.origin+'/auth/cb',response_type:'code',scope:'https://www.googleapis.com/auth/calendar.events',access_type:'offline',prompt:'consent',state:env.KEY}),302)}
+  return Response.redirect('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:env.CID,redirect_uri:url.origin+'/auth/cb',response_type:'code',scope:SCOPES,include_granted_scopes:'true',access_type:'offline',prompt:'consent',state:env.KEY}),302)}
  if(p==='/auth/cb'){if(url.searchParams.get('state')!==env.KEY)return new Response('bad state',{status:403});
   const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({code:url.searchParams.get('code'),client_id:env.CID,client_secret:env.CSECRET,redirect_uri:url.origin+'/auth/cb',grant_type:'authorization_code'})}),j=await r.json();
   if(!j.refresh_token)return new Response('No refresh token: '+JSON.stringify(j),{status:400});await env.TOK.put('rt',j.refresh_token);
   return new Response('<meta name=viewport content="width=device-width"><body style="font:20px system-ui;padding:30px">Connected ✓ You can close this and return to Life OS.',{headers:{'Content-Type':'text/html; charset=utf-8'}})}
+ // 3) Google Health: pass-through to health.googleapis.com/v4/users/me/ (read only). Body: {path, method, body}.
+ if(p==='/gh'){if(req.headers.get('x-key')!==env.KEY)return new Response('wrong key',{status:403,headers:h});
+  try{const q=await req.json(),path=String(q.path||'');if(!/^(dataTypes\/[a-z-]+\/dataPoints(:dailyRollUp|:rollUp)?(\?[^#]*)?|identity)$/.test(path))return new Response('path not allowed',{status:400,headers:h});
+   const at=await token(env),m=q.method==='POST'?'POST':'GET';
+   const r=await fetch('https://health.googleapis.com/v4/users/me/'+path,{method:m,headers:{Authorization:'Bearer '+at,Accept:'application/json','Content-Type':'application/json'},body:m==='POST'?JSON.stringify(q.body||{}):undefined});
+   return new Response(await r.text(),{status:r.status,headers:{...h,'Content-Type':'application/json'}})}catch(e){return new Response(JSON.stringify({error:String(e.message)}),{status:500,headers:{...h,'Content-Type':'application/json'}})}}
  if(p==='/todo'){if(req.headers.get('x-key')!==env.KEY)return new Response('wrong key',{status:403,headers:h});
   try{const at=await token(env),A={Authorization:'Bearer '+at,'Content-Type':'application/json'};
    if(req.method==='DELETE'){const r=await fetch(CAL+'lo'+url.searchParams.get('id'),{method:'DELETE',headers:A});return new Response(null,{status:r.status===410?404:r.status,headers:h})}
