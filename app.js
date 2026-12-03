@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796316190';
+const BUILD='1796317707';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -314,7 +314,10 @@ function warns(){const w=[],t=D(),y=addD(t,-1),y2=addD(t,-2),ok=d=>d<S.start||mi
 
 /* ---------- timers ---------- */
 let T=S.timer&&S.timer.end>Date.now()?{...S.timer}:null,R=null,RUN=null,B=null,WL=null,AC=null,bp='Box',bd=5,sel=D(),view='day';
+// Mix with other audio (Spotify) instead of pausing it.
+try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
 function unlock(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}}
+const tapUnlock=()=>{if(!NATIVE)unlock()};
 const KA=(()=>{try{const n=8000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);const a=new Audio('data:audio/wav;base64,'+btoa(String.fromCharCode(...b)));a.loop=true;a.volume=.05;return a}catch(e){return null}})();
 const NATIVE=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.lifeos);
 const kaOn=()=>{if(NATIVE)return;try{KA&&KA.paused&&KA.play().catch(()=>{})}catch(e){}},kaOff=()=>{try{KA&&!KA.paused&&KA.pause()}catch(e){}};
@@ -323,7 +326,7 @@ function sched(){SCH.forEach(o=>{try{o.stop()}catch(e){}});SCH=[];if(!T||!AC||NA
 function tdone(n=2){if(NATIVE&&!document.hidden)nat({t:'ding',snd:S.asnd||''});else beep(n)}
 function beep(n=2){try{for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);o.frequency.value=880;g.gain.value=.25;o.start(AC.currentTime+i*.3);o.stop(AC.currentTime+i*.3+.15)}}catch(e){}try{navigator.vibrate?.([200,100,200])}catch(e){}}
 async function wake(on){try{if(on&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>WL=null)}else if(!on&&WL){WL.release();WL=null}}catch(e){}}
-function startTimer(sec,label,cb){T={end:Date.now()+sec*1e3,total:sec,label,cb};S.timer=cb?null:{end:T.end,total:sec,label};save();unlock();kaOn();sched();wake(true);tick()}
+function startTimer(sec,label,cb){T={end:Date.now()+sec*1e3,total:sec,label,cb};S.timer=cb?null:{end:T.end,total:sec,label};save();tapUnlock();kaOn();sched();wake(true);tick()}
 function abar(){const b=$('#ab');if(!b)return;const p=(location.hash.slice(2)||'plan').split('/')[0];let l='',t='',i='';const f=S.foc;
  if(S.active&&p!=='train'){l=(S.active.tpl||'Workout')+' · workout running';t=fmt(Math.floor((Date.now()-S.active.t0)/1e3));i='dumbbell'}
  else if(f&&f.ph==='b'&&p!=='focus'){const left=Math.ceil((f.bt0+f.brk*1e3-Date.now())/1e3);l='Layover · next flight';t=left>0?fmt(left):'over';i='plane'}
@@ -978,11 +981,11 @@ gc:el=>{S.gcal[el.dataset.k]=el.value.trim()},
 rev:el=>{const w=el.dataset.w;S.rev[w]=S.rev[w]||{};S.rev[w].n=el.value},
 cfg:el=>{S.cfg[el.dataset.k]=el.value},
 num:el=>{S.cfg[el.dataset.k]=+el.value}};
-document.addEventListener('click',e=>{unlock();const el=e.target.closest('[data-a]');if(!el)return;const f=A[el.dataset.a];if(f&&f(el.dataset,el)!==false){save();go()}});
+document.addEventListener('click',e=>{tapUnlock();const el=e.target.closest('[data-a]');if(!el)return;const f=A[el.dataset.a];if(f&&f(el.dataset,el)!==false){save();go()}});
 document.addEventListener('input',e=>{const f=I[e.target.dataset.c];if(f){f(e.target);save()}});
 document.addEventListener('change',e=>{if(e.target.id!=='imp')return;const f=e.target.files[0];if(!f)return;f.text().then(t=>{S=load(JSON.parse(t));save();go()}).catch(()=>alert('Invalid backup file'))});
 document.addEventListener('touchend',unlock,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){unlock();if(T)sched();tick();if(T||B)wake(true);gsync(false);tflush();chk()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tapUnlock();if(T)sched();tick();if(T||B)wake(true);gsync(false);tflush();chk()}});
 
 /* ---------- router ---------- */
 /* Google Calendar read sync (via your own tiny proxy) */
