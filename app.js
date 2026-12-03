@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796311401';
+const BUILD='1796312007';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -432,7 +432,7 @@ const ntOn=k=>((S.cfg.nt||{})[k])!==0;
 const ntEnc=x=>encodeURIComponent(x).replace(/[()!'*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
 const ntRoute=b=>String(b||'plan').split('/').map(ntEnc).join('/');
 const hhmm=ms=>new Date(ms).toTimeString().slice(0,5);
-function ntFocusGoal(){const r=dayRows().find(x=>/^focus/.test(x.src)&&x.f);if(!r)return 180;return r.src==='focush'?r.f*60:r.src==='focusm'?r.f:180}
+function ntFocusGoal(){const r=dayRows().find(x=>/^focus/.test(x.src)&&(x.m||x.f)),v=r&&(r.m||r.f);if(!r)return 120;return r.src==='focush'?v*60:r.src==='focusm'?v:120}
 function ntList(){const now=Date.now(),t=D(),L=[],at=(h,m)=>{const x=new Date();x.setHours(h,m||0,0,0);return x.getTime()},W0=at(8),W1=at(23),inW=ms=>{const h=new Date(ms).getHours();return h>=8&&h<23},
  add=(id,ms,title,body,r)=>{if(ms>now+20e3&&inW(ms))L.push({id,at:Math.round(ms),title,body,r:r||'plan'})},evs=[t,addD(t,1)].flatMap(d=>extOn(d).filter(e=>!e.ad)),seen={};
  if(ntOn('cal'))evs.forEach(e=>{if(e.s<=now||e.s>now+864e5||seen[e.s+e.t])return;seen[e.s+e.t]=1;const b=bndE(e);add('cal-'+e.s,e.s-18e4,e.t,'Starts at '+hhmm(e.s)+' · in 3 minutes',b?ntRoute(b):'plan')});
