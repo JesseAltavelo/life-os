@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796323620';
+const BUILD='1796325154';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -580,11 +580,7 @@ function vSleep(dd){const ns=slNights(D()),d=dd&&hk(dd).sl?dd:ns[ns.length-1];if
  <div class=card><div style="display:flex;align-items:baseline;gap:10px"><b style="font:500 32px var(--mono)">${hkm(sl)}</b><small style="margin:0">asleep · ${x.bed?hhmm(x.bed)+' → '+hhmm(x.wk):''}</small></div>${chip(sl>=slTgt()?'Target reached':minTxt(slTgt()-sl)+' under your '+slTgt()/60+' h target',sl>=slTgt()?'ok':'lo')}
  <div style="margin-top:14px">${slChart(x)||'<small>No stage data for this night.</small>'}</div></div>
  ${secH('gem','Insights')}<div class=card>${slInsights(d)}</div>
- ${secH('moon','Sleep stages')}<div class=card>
- <div style="display:flex;align-items:center;gap:8px;padding:6px 0"><span style="flex:1;font-size:14px">Deep · <b style="font-weight:500">${minTxt(dp)} (${pc(dp)}%)</b></span>${chip({ok:'In range',lo:'Below range',hi:'Above range'}[rg(pc(dp),13,23)],rg(pc(dp),13,23))}</div>
- <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--hl)"><span style="flex:1;font-size:14px">REM · <b style="font-weight:500">${minTxt(rm)} (${pc(rm)}%)</b></span>${chip({ok:'In range',lo:'Below range',hi:'Above range'}[rg(pc(rm),20,25)],rg(pc(rm),20,25))}</div>
- <small style="display:block;margin-top:4px;color:var(--m)">Typical for adults: deep 13–23%, REM 20–25% of sleep.</small></div>
- ${q?secH('wind','Sleep quality')+`<div class=card style="padding-top:4px">${slBar('Time to fall asleep',q.onset,q.onset+' min',5,20,60)}${slBar('Interruptions',q.ints,q.ints+' ('+q.intMin+' min)',0,2,8)}${slBar('Time awake',q.awake,q.awake+' min',0,30,120)}<small style="display:block;margin-top:6px;color:var(--m)">Interruption = awake 5 min or longer. Ranges are a Life OS guide.</small></div>`:''}
+ ${secH('wind','Sleep quality')}<div class=card style="padding-top:4px">${sl?slBar('Deep sleep',pc(dp),minTxt(dp)+' ('+pc(dp)+'%)',13,23,40)+slBar('REM sleep',pc(rm),minTxt(rm)+' ('+pc(rm)+'%)',20,25,40):''}${q?slBar('Time to fall asleep',q.onset,q.onset+' min',5,20,60)+slBar('Interruptions',q.ints,q.ints+' ('+q.intMin+' min)',0,2,8)+slBar('Time awake',q.awake,q.awake+' min',0,30,120):''}<small style="display:block;margin-top:6px;color:var(--m)">Deep and REM ranges are typical for adults. Interruption = awake 5 min or longer. Other ranges are a Life OS guide.</small></div>
  ${secH('chart','Last 7 nights')}<div class=card>${slTrend(d)}</div>
  ${secH('pulse','Recovery')}<div class=card>${slRecov(d)}</div>`}
 // Small card on the Health page: last night at a glance, tap for the Sleep page.
