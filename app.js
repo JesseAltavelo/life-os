@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796297380';
+const BUILD='1796297520';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -421,7 +421,7 @@ async function ghSync(force){if(ghBusy||!ghBase()||!S.gcal.key)return;if(!force&
  S.ghT=Date.now();S.ghErr=err.slice(0,4);S.hsync=Date.now();try{S.ghRaw=JSON.stringify(raw).slice(0,4000)}catch(e){}ghBusy=0;try{tkTick()}catch(e){}save();if(/#\/(fuel|body|train|plan|trek|week)/.test(location.hash||'#/plan')&&!document.activeElement.matches?.('input,textarea'))go()}
 function ghCard(){const k=S.gcal||{};if(!k.proxy||!k.key)return`<small style="display:block;margin-top:8px;color:var(--m)">Google Health: fill in the worker address and to-do sync key in More › Google Calendar sync first.</small>`;
  const con=ghBase()+'auth/start?h=1&k='+encodeURIComponent(k.key),ok=S.ghT&&!(S.ghErr||[]).length;
- return`<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><small style="margin:0;flex:1;min-width:140px;color:var(--m)">Google Health ${S.ghT?'synced '+new Date(S.ghT).toTimeString().slice(0,5):'not connected yet'}${(S.ghErr||[]).length?' · '+esc(S.ghErr[0]).slice(0,120):''}</small><button class=btn data-a=ghsync style="margin:0;min-height:34px">${ic('refresh',14)} Sync</button>${ok?'':`<a class=btn href="${esc(con)}" target=_blank rel=noopener style="margin:0;min-height:34px">Connect</a>`}</div>`}
+ return`<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><small style="margin:0;flex:1;min-width:140px;color:var(--m)">Google Health ${S.ghT?'synced '+new Date(S.ghT).toTimeString().slice(0,5):'not connected yet'}${(S.ghErr||[]).length?' · '+esc(S.ghErr[0].slice(0,400)):''}</small><button class=btn data-a=ghsync style="margin:0;min-height:34px">${ic('refresh',14)} Sync</button>${ok?'':`<a class=btn href="${esc(con)}" target=_blank rel=noopener style="margin:0;min-height:34px">Connect</a>`}</div>`}
 /* ---------- activity rings: Move (active kcal), Exercise (minutes), Stand (hours with 250+ steps) ---------- */
 function ringVals(d){const x=(S.hk&&S.hk[d])||{},lg=(S.log||[]).filter(l=>l.date===d).reduce((a,l)=>a+Math.min(l.dur||0,180),0),fl=flows(),tf=(S.fl||[]).filter(f=>f.d===d&&!/mobility/i.test(f.n)).reduce((a,f)=>a+Math.round((fl[f.n]||[]).reduce((b,y)=>b+y[1],0)/60),0),own=lg+tf;
  return{m:x.kc!=null?Math.round(+x.kc):null,e:azmOf(d),s:x.sh!=null?Math.round(+x.sh):null,own,est:x.az==null}}

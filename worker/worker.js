@@ -24,7 +24,8 @@ export default{async fetch(req,env){
   try{const q=await req.json(),path=String(q.path||'');if(!/^(dataTypes\/[a-z-]+\/dataPoints(:dailyRollUp|:rollUp)?(\?[^#]*)?|identity)$/.test(path))return new Response('path not allowed',{status:400,headers:h});
    const at=await token(env,'rth'),m=q.method==='POST'?'POST':'GET';
    const r=await fetch('https://health.googleapis.com/v4/users/me/'+path,{method:m,headers:{Authorization:'Bearer '+at,Accept:'application/json','Content-Type':'application/json'},body:m==='POST'?JSON.stringify(q.body||{}):undefined});
-   return new Response(await r.text(),{status:r.status,headers:{...h,'Content-Type':'application/json'}})}catch(e){return new Response(JSON.stringify({error:String(e.message)}),{status:500,headers:{...h,'Content-Type':'application/json'}})}}
+   let tx=await r.text();if(r.status===403){try{const ti=await (await fetch('https://oauth2.googleapis.com/tokeninfo?access_token='+at)).json(),sc=String(ti.scope||'').split(' ').map(x=>x.replace('https://www.googleapis.com/auth/','')).join(', ');let j={};try{j=JSON.parse(tx)}catch(e){}const msg=((j.error&&j.error.message)||tx).slice(0,200);tx=JSON.stringify({error:{message:msg+' | token has: '+sc}})}catch(e){}}
+   return new Response(tx,{status:r.status,headers:{...h,'Content-Type':'application/json'}})}catch(e){return new Response(JSON.stringify({error:String(e.message)}),{status:500,headers:{...h,'Content-Type':'application/json'}})}}
  if(p==='/todo'){if(req.headers.get('x-key')!==env.KEY)return new Response('wrong key',{status:403,headers:h});
   try{const at=await token(env),A={Authorization:'Bearer '+at,'Content-Type':'application/json'};
    if(req.method==='DELETE'){const r=await fetch(CAL+'lo'+url.searchParams.get('id'),{method:'DELETE',headers:A});return new Response(null,{status:r.status===410?404:r.status,headers:h})}
