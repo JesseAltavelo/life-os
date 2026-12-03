@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796312007';
+const BUILD='1796316190';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -937,7 +937,7 @@ bstart:()=>{B={pat:bp,dur:bd,start:Date.now()};unlock();wake(true)},
 bstop:()=>{bend(false);return false},
 start:({n})=>{const tp=tpls()[n]||[];S.active={tpl:n||'Workout',t0:Date.now(),mob:0,mobc:{},ex:tp.map(e=>({n:e.n,r:e.r,rest:e.rest,wu:wuSets(e,n),wf:e.wf,s:Array.from({length:e.s},()=>({w:'',r:'',d:0}))}))}},
 ntt:({k})=>{S.cfg.nt=S.cfg.nt||{};S.cfg.nt[k]=ntOn(k)?0:1;NTJ=''},
-wudone:({x,s})=>{const w=S.active.ex[+x].wu[+s];w.d=w.d?0:1},
+wudone:({x,s})=>{const e=S.active.ex[+x],w=e.wu[+s];w.d=w.d?0:1;if(w.d&&+s===e.wu.length-1)startTimer(e.rest,'Rest: '+e.n)},
 mobck:({i})=>{const a=S.active;a.mobc=a.mobc||{};a.mobc[i]=a.mobc[i]?0:1},
 addset:({x})=>{S.active.ex[+x].s.push({w:'',r:'',d:0})},
 rmex:({x})=>{S.active.ex.splice(+x,1)},
