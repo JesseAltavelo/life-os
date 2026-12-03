@@ -101,6 +101,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // Flight sounds (cabin hum, chimes, seatbelt) also play when the phone is on silent.
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         Notifier.shared.requestPermission()
+        StandCheck.register()
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in StandCheck.schedule() }
         Task { @MainActor in Live.shared.endAll() }
         return true
     }
@@ -109,5 +111,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list]
+    }
+
+    // Tapped a reminder: open its page in Life OS.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if let r = response.notification.request.content.userInfo["r"] as? String {
+            await MainActor.run { WebView.open(route: r) }
+        }
     }
 }

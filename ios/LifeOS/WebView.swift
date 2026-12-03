@@ -164,6 +164,10 @@ struct WebView: UIViewRepresentable {
                                  }).save()
                     WidgetCenter.shared.reloadAllTimelines()
                 }
+            case "notify":
+                if let p = msg["proxy"] as? String { Shared.defaults?.set(p, forKey: "ghProxy") }
+                if let k = msg["key"] as? String { Shared.defaults?.set(k, forKey: "ghKey") }
+                Notifier.shared.plan((msg["list"] as? [[String: Any]]) ?? [])
             case "ding":
                 // Timer ended while the app is open: a short sound mixed over music (music only dips).
                 let snd = (msg["snd"] as? String) ?? ""

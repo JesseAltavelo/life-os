@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796301706';
+const BUILD='1796311401';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -238,7 +238,7 @@ Wrist and forearm stretch|60`}
  if(s.cfg){if(s.cfg.ringM==null)s.cfg.ringM=500;if(s.cfg.ringE==null)s.cfg.ringE=30;if(s.cfg.ringS==null)s.cfg.ringS=12}
  s.v=VER;return s}
 let S;try{S=load(JSON.parse(localStorage.lifeos1))}catch(e){S=load()}
-const save=()=>{try{localStorage.lifeos1=JSON.stringify(S)}catch(e){}};
+const save=()=>{try{localStorage.lifeos1=JSON.stringify(S)}catch(e){}try{ntPush()}catch(e){}};
 
 /* ---------- parsers ---------- */
 const routines=()=>{const o=[];let c;lines(S.cfg.routines).forEach(l=>{if(l[0]=='#'){const[n,s,d,dy,mw,es,h]=l.slice(1).split('|').map(x=>x.trim());c={id:slug(n),name:n,start:s||'09:00',dur:+d||30,days:dy||'1234567',mw:mw||'',ess:es==='1',hue:+h||200,steps:[]};o.push(c)}
@@ -414,7 +414,7 @@ async function ghSync(force){if(ghBusy||!ghBase()||!S.gcal.key)return;if(!force&
  const list=async(type,filter,fn,n)=>{try{const j=await ghCall('dataTypes/'+type+'/dataPoints?pageSize='+(n||50)+'&filter='+encodeURIComponent(filter));raw[type]=j;(j.dataPoints||[]).forEach(fn)}catch(e){err.push(type+': '+e.message)}};
  await roll('steps','steps','st');await roll('active-zone-minutes','activeZoneMinutes','az');await roll('active-energy-burned','activeEnergyBurned','kc');
  // Stand: hours today with 250+ steps (Fitbit's hourly activity)
- try{const st=new Date(t+'T00:00:00'),j=await ghCall('dataTypes/steps/dataPoints:rollUp',{range:{startTime:st.toISOString(),endTime:new Date().toISOString()},windowSize:'3600s'});raw.stand=j;put(t,'sh',(j.rollupDataPoints||[]).filter(p=>ghNum(p.steps)>=250).length)}catch(e){err.push('stand: '+e.message)}
+ try{const st=new Date(t+'T00:00:00'),j=await ghCall('dataTypes/steps/dataPoints:rollUp',{range:{startTime:st.toISOString(),endTime:new Date().toISOString()},windowSize:'3600s'});raw.stand=j;const hr={};(j.rollupDataPoints||[]).forEach(p=>{const ts=p.startTime||p.civilStartTime||(p.interval&&p.interval.startTime);if(!ts)return;const h=new Date(typeof ts==='string'?ts:ghCiv2(ts)).getHours();if(isFinite(h))hr[h]=(hr[h]||0)+(ghNum(p.steps)||0)});S.ghHr={d:t,h:hr};put(t,'sh',(j.rollupDataPoints||[]).filter(p=>ghNum(p.steps)>=250).length)}catch(e){err.push('stand: '+e.message)}
  await list('sleep','sleep.interval.civil_end_time >= "'+addD(t,-6)+'"',p=>{const z=p.sleep;if(!z||!z.interval)return;const e=new Date(z.interval.endTime),d=D(e),sm=z.summary||{},ss={};(sm.stagesSummary||[]).forEach(x=>ss[String(x.type).toUpperCase()]=+x.minutes);
   const cur=hk(d);if(cur.wk&&cur.wk>e.getTime()&&cur.slg)return;put(d,'sl',+sm.minutesAsleep||null);if(ss.DEEP!=null){put(d,'dp',ss.DEEP);put(d,'rm',ss.REM||0);put(d,'li',ss.LIGHT||0)}if(ss.AWAKE!=null)put(d,'aw',ss.AWAKE);put(d,'bed',new Date(z.interval.startTime).getTime());put(d,'wk',e.getTime());put(d,'slg',1)},25);
  await list('daily-resting-heart-rate','daily_resting_heart_rate.date >= "'+d0+'"',p=>{const z=p.dailyRestingHeartRate;if(z)put(ghDay({date:z.date}),'rhr',+z.beatsPerMinute)});
@@ -422,10 +422,32 @@ async function ghSync(force){if(ghBusy||!ghBase()||!S.gcal.key)return;if(!force&
  await list('daily-sleep-temperature-derivations','daily_sleep_temperature_derivations.date >= "'+d0+'"',p=>{const z=p.dailySleepTemperatureDerivations;if(z&&z.nightlyTemperatureCelsius!=null&&z.baselineTemperatureCelsius!=null)put(ghDay({date:z.date}),'tp',Math.round((z.nightlyTemperatureCelsius-z.baselineTemperatureCelsius)*100)/100)});
  await list('exercise','exercise.interval.civil_start_time >= "'+d0+'"',p=>{const z=p.exercise;if(!z||!z.interval)return;const d=D(new Date(z.interval.startTime)),ms=z.metricsSummary||{},dur=parseFloat(z.activeDuration)||((new Date(z.interval.endTime)-new Date(z.interval.startTime))/1e3);S.hk=S.hk||{};S.hk.wo=S.hk.wo||{};const w=S.hk.wo[d]=(S.hk.wo[d]||[]).filter(x=>x.id!==z.interval.startTime);w.push({id:z.interval.startTime,n:String(z.displayName||z.exerciseType||'Workout').replace(/_/g,' ').toLowerCase().replace(/^./,c=>c.toUpperCase()),min:Math.round(dur/60),kcal:Math.round(+ms.caloriesKcal||0),az:+ms.activeZoneMinutes||0})},25);
  Object.keys(S.hk||{}).forEach(d=>{const x=S.hk[d];if(x&&x.st!=null&&/^\d{4}-/.test(d)&&x.st>(S.steps[d]||0))S.steps[d]=Math.round(x.st)});
- S.ghT=Date.now();S.ghErr=err.slice(0,4);S.hsync=Date.now();try{S.ghRaw=JSON.stringify(raw).slice(0,4000)}catch(e){}ghBusy=0;try{tkTick()}catch(e){}save();if(/#\/(fuel|body|train|plan|trek|week)/.test(location.hash||'#/plan')&&!document.activeElement.matches?.('input,textarea'))go()}
+ S.ghT=Date.now();S.ghErr=err.slice(0,4);setTimeout(ghWoPush,200);S.hsync=Date.now();try{S.ghRaw=JSON.stringify(raw).slice(0,4000)}catch(e){}ghBusy=0;try{tkTick()}catch(e){}save();if(/#\/(fuel|body|train|plan|trek|week)/.test(location.hash||'#/plan')&&!document.activeElement.matches?.('input,textarea'))go()}
+const ghCiv2=c=>{try{const d=c.date||c,t=c.time||{};return new Date(d.year,(d.month||1)-1,d.day||1,t.hours||0,t.minutes||0).toISOString()}catch(e){return''}};
+// Finished gym workout -> Google Health exercise session (strength training). Retries on the next sync if it fails.
+const ghOff=ms=>-new Date(ms).getTimezoneOffset()*60+'s';
+async function ghWoPush(){const q=S.ghWoQ||[];if(!q.length||!ghBase()||!S.gcal.key)return;for(const w of q.slice()){try{await ghCall('dataTypes/exercise/dataPoints',{exercise:{interval:{startTime:new Date(w.s).toISOString(),startUtcOffset:ghOff(w.s),endTime:new Date(w.e).toISOString(),endUtcOffset:ghOff(w.e)},exerciseType:'STRENGTH_TRAINING',activeDuration:Math.max(60,Math.round((w.e-w.s)/1e3))+'s'}});S.ghWoQ=(S.ghWoQ||[]).filter(x=>x!==w);S.ghWoErr='';S.ghWoOk=Date.now()}catch(e){S.ghWoErr=String(e.message||e).slice(0,300);break}}save()}
+/* ---------- notifications (native app only): the page plans them, iOS schedules them ---------- */
+const ntOn=k=>((S.cfg.nt||{})[k])!==0;
+const ntEnc=x=>encodeURIComponent(x).replace(/[()!'*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+const ntRoute=b=>String(b||'plan').split('/').map(ntEnc).join('/');
+const hhmm=ms=>new Date(ms).toTimeString().slice(0,5);
+function ntFocusGoal(){const r=dayRows().find(x=>/^focus/.test(x.src)&&x.f);if(!r)return 180;return r.src==='focush'?r.f*60:r.src==='focusm'?r.f:180}
+function ntList(){const now=Date.now(),t=D(),L=[],at=(h,m)=>{const x=new Date();x.setHours(h,m||0,0,0);return x.getTime()},W0=at(8),W1=at(23),inW=ms=>{const h=new Date(ms).getHours();return h>=8&&h<23},
+ add=(id,ms,title,body,r)=>{if(ms>now+20e3&&inW(ms))L.push({id,at:Math.round(ms),title,body,r:r||'plan'})},evs=[t,addD(t,1)].flatMap(d=>extOn(d).filter(e=>!e.ad)),seen={};
+ if(ntOn('cal'))evs.forEach(e=>{if(e.s<=now||e.s>now+864e5||seen[e.s+e.t])return;seen[e.s+e.t]=1;const b=bndE(e);add('cal-'+e.s,e.s-18e4,e.t,'Starts at '+hhmm(e.s)+' · in 3 minutes',b?ntRoute(b):'plan')});
+ if(ntOn('water')){const wt=+S.cfg.waterT||2500,wh=S.water[t]||0,need=ms=>{const d=new Date(ms),f=Math.max(0,Math.min(1,(d.getHours()+d.getMinutes()/60-7)/14));return Math.floor(wt*f*.8/100)*100};let n=0;for(let ms=Math.max(need(now)-wh>=250?now+18e5:now+6e4,W0);ms<W1&&n<2;ms+=3e5){const gap=need(ms)-wh;if(gap>=250*(n+1)){add('water-'+n,ms,'Behind on water','Drink about '+r0(gap)+' ml now. '+r0(wh)+' of '+r0(wt)+' ml so far today.','fuel');n++;ms+=54e5}}}
+ if(ntOn('food')&&+S.cfg.kcalT){const kh=dk(t).k,mp=mealPlan(t);let need=0;[0,1,2].forEach(i=>{need+=mp[i].k.tg*.9;const e=tkMealEnd(t,i)+9e5;if(e>now&&kh<need)add('food-'+i,e,'Behind on food','Eat about '+r0(need-kh)+' kcal. '+MEALS[i]+' time has passed.','fuel')})}
+ if(ntOn('focus')){const goal=ntFocusGoal(),rem=goal-fmin(t);if(rem>0){const busy=ms=>evs.some(e=>e.s<=ms&&e.e>ms&&bndE(e)!=='focus'&&!/j\/roq|altavelo|focus|work/i.test(e.t||''));let acc=0,ms=W1;while(ms>now&&acc<rem){ms-=3e5;if(!busy(ms))acc+=5}if(acc>=rem&&ms>now){const w=ms-36e5>now+6e4?ms-36e5:ms-9e5;add('focus',w,'Focus time running out','Start focus by '+hhmm(ms)+' to still reach '+Math.round(goal/6)/10+' h today. '+Math.round(rem)+' min to go.','focus')}}}
+ if(ntOn('stand')){const hr=(S.ghHr&&S.ghHr.d===t&&S.ghHr.h)||{},ds=t.replace(/-/g,'');for(let h=new Date().getHours();h<23;h++){const ms=at(h,50);if(ms<=now||h<8)continue;if((hr[h]||0)>=250)continue;const ev=evs.find(e=>e.s<=ms&&e.e>ms),b=ev&&bndE(ev);if(b&&/^(tr\/|f\/|train|gym:|flow:)/.test(b))continue;add('stand-'+ds+String(h).padStart(2,'0'),ms,'Time to move','Walk about 250 steps before the hour ends to keep your Stand hour.','fuel')}}
+ return L.sort((a,b)=>a.at-b.at).slice(0,55)}
+var NTT=0,NTJ='';function ntPush(now){if(!NATIVE)return;clearTimeout(NTT);NTT=setTimeout(()=>{try{const list=ntList(),j=JSON.stringify(list);if(j===NTJ)return;NTJ=j;nat({t:'notify',list,proxy:(S.gcal&&S.gcal.proxy)||'',key:(S.gcal&&S.gcal.key)||''})}catch(e){}},now?0:3000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ntPush(1)});setInterval(()=>ntPush(),6e5);setTimeout(()=>ntPush(1),4000);
+const NTK=[['cal','Next calendar event in 3 minutes'],['water','Behind on water'],['food','Behind on food'],['focus','Focus time running out (1 hour before the last start time)'],['stand','Move reminder at :50 when the hour has under 250 steps']];
+function ntCard(){return secH('bell','Notifications',`<small style="margin:0">08:00–23:00</small>`)+`<div class=card>${NATIVE?'':'<small style="color:var(--m)">Notifications only work in the iPhone app.</small>'}${NTK.map(([k,n])=>`<div class=row style="padding:6px 0"><span style="flex:1">${n}</span><button class="ck ${ntOn(k)?'on':''}" data-a=ntt data-k=${k} aria-label="${esc(n)}"></button></div>`).join('')}</div>`}
 function ghCard(){const k=S.gcal||{};if(!k.proxy||!k.key)return`<small style="display:block;margin-top:8px;color:var(--m)">Google Health: fill in the worker address and to-do sync key in More › Google Calendar sync first.</small>`;
- const con=ghBase()+'auth/start?h=1&k='+encodeURIComponent(k.key),ok=S.ghT&&!(S.ghErr||[]).length;
- return`<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><small style="margin:0;flex:1;min-width:140px;color:var(--m)">Google Health ${S.ghT?'synced '+new Date(S.ghT).toTimeString().slice(0,5):'not connected yet'}${(S.ghErr||[]).length?' · '+esc(S.ghErr[0].slice(0,400)):''}</small><button class=btn data-a=ghsync style="margin:0;min-height:34px">${ic('refresh',14)} Sync</button>${ok?'':`<a class=btn href="${esc(con)}" target=_blank rel=noopener style="margin:0;min-height:34px">Connect</a>`}</div>`}
+ const con=ghBase()+'auth/start?h=1&k='+encodeURIComponent(k.key),ok=S.ghT&&!(S.ghErr||[]).length&&!S.ghWoErr;
+ return`<div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><small style="margin:0;flex:1;min-width:140px;color:var(--m)">Google Health ${S.ghT?'synced '+new Date(S.ghT).toTimeString().slice(0,5):'not connected yet'}${(S.ghErr||[]).length?' · '+esc(S.ghErr[0].slice(0,400)):''}${S.ghWoErr?' · Workout not sent to Google Health: '+esc(S.ghWoErr)+' (tap Connect, then Sync)':''}</small><button class=btn data-a=ghsync style="margin:0;min-height:34px">${ic('refresh',14)} Sync</button>${ok?'':`<a class=btn href="${esc(con)}" target=_blank rel=noopener style="margin:0;min-height:34px">Connect</a>`}</div>`}
 /* ---------- activity rings: Move (active kcal), Exercise (minutes), Stand (hours with 250+ steps) ---------- */
 function ringVals(d){const x=(S.hk&&S.hk[d])||{},lg=(S.log||[]).filter(l=>l.date===d).reduce((a,l)=>a+Math.min(l.dur||0,180),0),fl=flows(),tf=(S.fl||[]).filter(f=>f.d===d&&!/mobility/i.test(f.n)).reduce((a,f)=>a+Math.round((fl[f.n]||[]).reduce((b,y)=>b+y[1],0)/60),0),own=lg+tf;
  return{m:x.kc!=null?Math.round(+x.kc):null,e:azmOf(d),s:x.sh!=null?Math.round(+x.sh):null,own,est:x.az==null}}
@@ -846,7 +868,7 @@ const NF=[['waterT','Water target ml'],['stepsT','Steps target'],['stepsMin','St
 function vSet(k){if(k)setTimeout(()=>{const e=document.getElementById('cfg-'+k);if(e){e.open=true;e.scrollIntoView()}},50);
  return`<h1>Settings</h1><small>Everything is editable. Use | to separate fields and never use | inside text.</small>`
  +secH('target','Numbers')+`<div class=card style="padding:4px 14px">`+NF.map(([k,l])=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--hl)"><span style="flex:1;font-size:14px">${l}</span><input type=number inputmode=decimal data-c=num data-k=${k} value="${S.cfg[k]}" style="margin:0;width:110px"></div>`).join('')+`</div>`
- +secH('sliders','Lists and templates',`<small style="margin:0">tap to edit</small>`)+CF.map(([k,l,h])=>`<details class=card id="cfg-${k}"><summary class=nm style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-weight:500">${l}</b>${ic('chev',16)}</summary><small style="display:block;margin-top:8px">${esc(h)}</small><textarea data-c=cfg data-k=${k} rows=8>${esc(S.cfg[k])}</textarea><button class=btn data-a=cfgreset data-k=${k}>Reset to default</button></details>`).join('')
+ +ntCard()+secH('sliders','Lists and templates',`<small style="margin:0">tap to edit</small>`)+CF.map(([k,l,h])=>`<details class=card id="cfg-${k}"><summary class=nm style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-weight:500">${l}</b>${ic('chev',16)}</summary><small style="display:block;margin-top:8px">${esc(h)}</small><textarea data-c=cfg data-k=${k} rows=8>${esc(S.cfg[k])}</textarea><button class=btn data-a=cfgreset data-k=${k}>Reset to default</button></details>`).join('')
  +secH('list','Data')+`<div class=card style="display:flex;gap:8px;flex-wrap:wrap"><button class=btn data-a=export style="margin:0">${ic('chev',14)} Export backup</button><label class=btn style="margin:0">${ic('plus',14)} Import backup<input id=imp type=file accept=".json" hidden></label></div>`}
 
 function vMore(){const L=(r,i,t)=>`<a class=lr href="#/${r}"><span class=li>${ic(i)}${t}</span>${ic('chev')}</a>`,t=D();
@@ -914,13 +936,14 @@ bp:({v})=>{bp=v},bd:({v})=>{bd=+v},
 bstart:()=>{B={pat:bp,dur:bd,start:Date.now()};unlock();wake(true)},
 bstop:()=>{bend(false);return false},
 start:({n})=>{const tp=tpls()[n]||[];S.active={tpl:n||'Workout',t0:Date.now(),mob:0,mobc:{},ex:tp.map(e=>({n:e.n,r:e.r,rest:e.rest,wu:wuSets(e,n),wf:e.wf,s:Array.from({length:e.s},()=>({w:'',r:'',d:0}))}))}},
+ntt:({k})=>{S.cfg.nt=S.cfg.nt||{};S.cfg.nt[k]=ntOn(k)?0:1;NTJ=''},
 wudone:({x,s})=>{const w=S.active.ex[+x].wu[+s];w.d=w.d?0:1},
 mobck:({i})=>{const a=S.active;a.mobc=a.mobc||{};a.mobc[i]=a.mobc[i]?0:1},
 addset:({x})=>{S.active.ex[+x].s.push({w:'',r:'',d:0})},
 rmex:({x})=>{S.active.ex.splice(+x,1)},
 addex:()=>{const n=prompt('Exercise name');if(n)S.active.ex.push({n,r:'8-12',rest:90,s:[{w:'',r:'',d:0},{w:'',r:'',d:0},{w:'',r:'',d:0}]})},
 setdone:({x,s})=>{const a=S.active,e=a.ex[+x],st=e.s[+s],p=prevOf(e.n,a.tpl);st.d=st.d?0:1;if(st.d){st.t=Date.now();const q=p&&(p[+s]||p[p.length-1]);if(q){st.w=st.w||q.w;st.r=st.r||q.r}startTimer(e.rest,'Rest: '+e.n);gySetCoin(a,st);gyPRcheck(e.n,st.w,st.r)}},gybuy:({v})=>gyBuy(v),gysel:({v})=>{S.gsel=S.gsel===v?'':v},gyvw:({v})=>{S.gvw=v},gywinx:()=>{S.gwin=null},gymed:({n})=>{S.gme=S.gme===n?'':n},gymus:({n,v})=>{const m=gyMus(n),k=gyMainN(n);let mn=m.slice(0,k),hl=m.slice(k);if(!m.length){mn=[];hl=[]}if(mn.includes(v)){mn=mn.filter(x=>x!==v);hl.push(v)}else if(hl.includes(v))hl=hl.filter(x=>x!==v);else mn.push(v);if(!mn.length&&hl.length)mn=[hl.shift()];gySetTag(n,mn,hl)},
-finish:()=>{const a=S.active,ex=a.ex.map(e=>({n:e.n,s:e.s.filter(s=>s.d)})).filter(e=>e.s.length);if(ex.length){const b4=gyStats();S.log.push({date:td(),tpl:a.tpl,dur:Math.round((Date.now()-a.t0)/6e4),ex});gyAfterFinish(a,b4)}S.active=null;T=null;S.timer=null;wake(false);if(S.ctx&&(S.ctx.link==='train'||String(S.ctx.link).startsWith('gym:')))return A.ctxdone();location.hash='#/train'},
+finish:()=>{const a=S.active,ex=a.ex.map(e=>({n:e.n,s:e.s.filter(s=>s.d)})).filter(e=>e.s.length);if(ex.length){const b4=gyStats();S.log.push({date:td(),tpl:a.tpl,dur:Math.round((Date.now()-a.t0)/6e4),ex});gyAfterFinish(a,b4);if(Date.now()-a.t0>3e5){(S.ghWoQ=S.ghWoQ||[]).push({s:a.t0,e:Date.now(),n:a.tpl});setTimeout(ghWoPush,500)}}S.active=null;T=null;S.timer=null;wake(false);if(S.ctx&&(S.ctx.link==='train'||String(S.ctx.link).startsWith('gym:')))return A.ctxdone();location.hash='#/train'},
 cancel:()=>{if(confirm('Discard this workout?')){S.active=null;T=null;S.timer=null}},
 logdel:({i})=>{if(confirm('Delete this workout?'))S.log.splice(+i,1)},
 runback:()=>{if(R.fin){R.fin=0;(S.fl||[]).pop()}R.i=Math.max(0,R.i-1);runStep()},runend:()=>{const r=R;R=null;T=null;S.timer=null;wake(false);if(r&&r.ret){location.hash=r.ret;return}if(S.ctx)return A.ctxdone();location.hash='#/train'},mobgo:({n})=>{startFlow(n,1);R.ret='#/train';location.hash='#/run';return false},

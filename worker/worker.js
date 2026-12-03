@@ -2,7 +2,7 @@
 // 1) Read proxy: fetches your Google Calendar secret iCal address (Google blocks direct browser access). Only calendar.google.com.
 // 2) To-do sync: writes ONLY your Life OS to-dos (tagged #lifeos-todo) to your main Google Calendar. Needs the KEY secret.
 const O='https://jessealtavelo.github.io',CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events/';
-const GH='https://www.googleapis.com/auth/googlehealth',SCOPES='https://www.googleapis.com/auth/calendar.events',HSCOPES=[GH+'.activity_and_fitness.readonly',GH+'.sleep.readonly',GH+'.health_metrics_and_measurements.readonly'].join(' ');
+const GH='https://www.googleapis.com/auth/googlehealth',SCOPES='https://www.googleapis.com/auth/calendar.events',HSCOPES=[GH+'.activity_and_fitness.readonly',GH+'.activity_and_fitness.writeonly',GH+'.sleep.readonly',GH+'.health_metrics_and_measurements.readonly'].join(' ');
 const pad=n=>String(n).padStart(2,'0'),hm=m=>pad(m/60|0)+':'+pad(m%60)+':00';
 async function token(env,k='rt'){const rt=await env.TOK.get(k);if(!rt)throw Error('Not connected: open /auth/start?k=YOURKEY once');
  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:env.CID,client_secret:env.CSECRET,refresh_token:rt,grant_type:'refresh_token'})});
@@ -22,7 +22,7 @@ export default{async fetch(req,env){
  // 3) Google Health: pass-through to health.googleapis.com/v4/users/me/ (read only). Body: {path, method, body}.
  if(p==='/gh'){if(req.headers.get('x-key')!==env.KEY)return new Response('wrong key',{status:403,headers:h});
   try{const q=await req.json(),path=String(q.path||'');if(!/^(dataTypes\/[a-z-]+\/dataPoints(:dailyRollUp|:rollUp)?(\?[^#]*)?|identity)$/.test(path))return new Response('path not allowed',{status:400,headers:h});
-   const at=await token(env,'rth'),m=q.method==='POST'?'POST':'GET';
+   const m=q.method==='POST'?'POST':'GET';if(m==='POST'&&!/:(dailyRollUp|rollUp)$/.test(path)&&path!=='dataTypes/exercise/dataPoints')return new Response('write not allowed',{status:400,headers:h});const at=await token(env,'rth');
    const r=await fetch('https://health.googleapis.com/v4/users/me/'+path,{method:m,headers:{Authorization:'Bearer '+at,Accept:'application/json','Content-Type':'application/json'},body:m==='POST'?JSON.stringify(q.body||{}):undefined});
    let tx=await r.text();if(r.status===403){try{const ti=await (await fetch('https://oauth2.googleapis.com/tokeninfo?access_token='+at)).json(),sc=String(ti.scope||'').split(' ').map(x=>x.replace('https://www.googleapis.com/auth/','')).join(', ');let j={};try{j=JSON.parse(tx)}catch(e){}const msg=((j.error&&j.error.message)||tx).slice(0,200);tx=JSON.stringify({error:{message:msg+' | token has: '+sc}})}catch(e){}}
    return new Response(tx,{status:r.status,headers:{...h,'Content-Type':'application/json'}})}catch(e){return new Response(JSON.stringify({error:String(e.message)}),{status:500,headers:{...h,'Content-Type':'application/json'}})}}
