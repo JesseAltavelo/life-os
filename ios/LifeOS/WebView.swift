@@ -168,11 +168,6 @@ struct WebView: UIViewRepresentable {
                 if let p = msg["proxy"] as? String { Shared.defaults?.set(p, forKey: "ghProxy") }
                 if let k = msg["key"] as? String { Shared.defaults?.set(k, forKey: "ghKey") }
                 Notifier.shared.plan((msg["list"] as? [[String: Any]]) ?? [])
-            case "wake":
-                let times = ((msg["times"] as? [NSNumber]) ?? []).map(\.doubleValue)
-                WakeAlarm.shared.plan(times, title: (msg["title"] as? String) ?? "Get up: scan the barcode")
-            case "scan":
-                Scanner.shared.start()
             case "ding":
                 // Timer ended while the app is open: a short sound mixed over music (music only dips).
                 let snd = (msg["snd"] as? String) ?? ""

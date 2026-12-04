@@ -102,6 +102,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         Notifier.shared.requestPermission()
         StandCheck.register()
+        WakeCleanup.run()
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in StandCheck.schedule() }
         Task { @MainActor in Live.shared.endAll() }
         return true
