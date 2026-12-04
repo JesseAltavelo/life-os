@@ -96,7 +96,7 @@ const gyShade=(r,f)=>{const h=GY_RC[r][Math.min(2,Math.floor(Math.max(0,f)*3))];
 
 let GY_ST=null,GY_STK='';
 // All gym numbers come from the workout log: best lift per exercise, levels per muscle, PRs, volume and coins.
-function gyStats(){const bw=gyBW(),L=S.log||[],k=L.length+'|'+bw+'|'+((S.cfg&&S.cfg.tpl)||'').length+'|'+(L.length?JSON.stringify(L[L.length-1]).length:0)+'|'+(S.fl||[]).length+'|'+JSON.stringify(S.gy||{});
+function gyStats(){const bw=gyBW(),L=S.log||[],k=L.length+'|'+bw+'|'+((S.cfg&&S.cfg.tpl)||'').length+'|'+(L.length?JSON.stringify(L[L.length-1]).length:0)+'|'+(S.fl||[]).length+'|'+JSON.stringify(S.gy||{})+'|'+JSON.stringify(S.wake||{})+(S.cfg&&S.cfg.wakeFrom)+(S.cfg&&S.cfg.wakeT)+D()+(new Date().getHours());
  if(GY_ST&&GY_STK===k)return GY_ST;
  const ex={};let vol=0,sets=0,coins=0,legacy=0;
  L.forEach((l,li)=>{const seen={};let ls=0;(l.ex||[]).forEach(e=>{const sd=gyStd(e.n);let best=0,bs=null;
@@ -125,9 +125,9 @@ function gyStats(){const bw=gyBW(),L=S.log||[],k=L.length+'|'+bw+'|'+((S.cfg&&S.
  const fl=flows();(S.fl||[]).forEach(f=>{if(f.co!=null)coins+=f.co;else legacy+=Math.round((fl[f.n]||[]).reduce((a,x)=>a+x[1],0)/60)})
  const col={};L.forEach((l,i)=>{const d=gyDrop(l,i);col[d]=(col[d]||0)+1});
  const dup=Object.values(col).reduce((a,n)=>a+(n-1),0);
- const tro=gyVolStep(vol).done,troCo=gyTroCoins(tro),g=S.gy||{},earned=coins+legacy+dup*15+troCo,bal=earned-(g.sp||0);
+ const tro=gyVolStep(vol).done,troCo=gyTroCoins(tro),g=S.gy||{},wkc=typeof wkCoins==='function'?wkCoins():0,earned=coins+legacy+dup*15+troCo+wkc,bal=earned-(g.sp||0);
  const tr=Object.values(mus),body=Math.round(tr.reduce((a,m)=>a+m.l,0)/tr.length);
- GY_ST={ex,tl,mus,wk,wkD,wkI,vol,sets,coins:bal,earned,legacy,col,body,bw,tro,troCo};GY_STK=k;return GY_ST}
+ GY_ST={ex,tl,mus,wk,wkD,wkI,vol,sets,coins:bal,earned,legacy,col,body,bw,tro,troCo,wkc};GY_STK=k;return GY_ST}
 
 /* ---------- Training split: Upper/Lower (Jesse, 1 Dec 2026) ---------- */
 const UL_TPL=`# Upper
