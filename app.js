@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796683021';
+const BUILD='1796683550';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -942,7 +942,7 @@ function vMore(){const L=(r,i,t)=>`<a class=lr href="#/${r}"><span class=li>${ic
  +T('meaning','leaf','Reflect',refl?'Done today':'Not yet',170)
  +T('week','chart','Weeks',sm.met+' of '+sm.n+' targets',190)+T('todo','check','To-dos',S.todo.filter(x=>x.due===t&&!x.done).length+' open today',0)+T('money','wallet','Budget',eur(monthStats().sp||0)+' this month',48)+T('skill','headphones','Audio','Podcasts',290)+T('breathe','wind','Breathe',(S.med[t]||0)+' min today',215)
  +`</div><h3>Set up</h3>`+L('rtn','repeat','Routines')+L('types','layers','Event types')+L('links','calendar','Google Calendar sync')+L('set','sliders','Settings')
- +`<div class=row style="margin-top:8px"><span style="flex:1">Version<small style="font-family:var(--mono)">${BUILD}</small></span><button class=btn data-a=refresh>${ic('refresh')} Update app</button></div><small>Your data stays on the phone when you update</small>`}
+ +`<div class=row style="margin-top:8px"><span style="flex:1">Version<small style="font-family:var(--mono)">${BUILD}${NATIVE?' · iPhone build '+(NB()||'12 or older'):''}</small></span><button class=btn data-a=refresh>${ic('refresh')} Update app</button></div><small>Your data stays on the phone when you update</small>`}
 function vDay(d,w){const i=DN.map(x=>x.toLowerCase()).indexOf(String(d).toLowerCase());return w==='learn'?vSkill(i>0?i:d):w==='train'?vTrain():vPlan()}
 
 /* ---------- actions ---------- */
