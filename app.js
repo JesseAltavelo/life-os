@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796654685';
+const BUILD='1796655166';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -540,7 +540,7 @@ function slRecov(d){const x=hk(d),row=(n,v,u,base,good)=>{if(v==null)return'';co
 function recovCard(){const t=D(),d=ready(t)||hk(t).hrv!=null?t:Object.keys(S.hk||{}).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&k<=t&&(hk(k).hrv!=null||hk(k).rhr!=null)).sort().pop();if(!d)return'';return secH('pulse','Recovery',d!==t?`<small style="margin:0">${new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</small>`:'')+`<div class=card>${slRecov(d)}</div>`}
 function readyBadge(d){const r=ready(d);if(!r)return'';const c=r.v>=65?'var(--ok)':r.v>=30?'var(--a)':'var(--r)';return`<a href="#/fuel" style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;text-decoration:none;color:var(--t)"><span style="font:600 15px var(--mono);color:${c}">${r.v}</span><small style="margin:0">readiness</small></a>`}
 function hkWarn(d){const f=illness(d);return f?`<div class=card style="border-left:4px solid var(--r)"><b style="font-weight:500">Your body may be fighting something</b><small style="display:block">${f.join(', ')}. Think about a rest day, extra sleep and water.</small></div>`:''}
-function hkMini(d){const x=hk(d),r=ready(d);if(!x.sl&&!r)return'';return`<div style="display:flex;gap:14px;align-items:center;font-size:13px;color:var(--t2);margin:6px 0">${x.sl?`<span>${ic('moon',14)} ${hkm(x.sl)}</span>`:''}${r?`<span>Readiness <b style="font-weight:600;font-family:var(--mono)">${r.v}</b> ${r.lab.toLowerCase()}</span>`:''}</div>`+(d===D()?hkWarn(d):'')}
+function hkMini(d){const x=hk(d),r=ready(d);if(!r)return d===D()?hkWarn(d):'';return`<div style="display:flex;gap:14px;align-items:center;font-size:13px;color:var(--t2);margin:6px 0">${r?`<span>Readiness <b style="font-weight:600;font-family:var(--mono)">${r.v}</b> ${r.lab.toLowerCase()}</span>`:''}</div>`+(d===D()?hkWarn(d):'')}
 function hkGot(d){const x=hk(d),L=[['sl','sleep'],['dp','stages'],['rhr','resting HR'],['hrv','HRV'],['kc','active kcal'],['br','breathing'],['o2','blood oxygen'],['rd','Google readiness'],['gs','Google sleep score']],got=L.filter(([k])=>x[k]!=null).map(z=>z[1]),miss=L.filter(([k])=>x[k]==null&&!['rd','gs','hrv'].includes(k)).map(z=>z[1]);
  return`<small style="display:block;margin-top:8px;color:var(--m)">${S.steps[d]?'Steps '+S.steps[d].toLocaleString('en-GB')+' · ':''}${x.at?'Received '+new Date(x.at).toTimeString().slice(0,5)+': ':''}${got.join(', ')||'nothing'}${miss.length?' · missing: '+miss.join(', '):''}${ready(d)?.g?' · readiness from Google Health':''}${x.sxe?'<br>Sleep list not readable. First line: '+esc(x.sxe):''}</small>`}
 function hkWeekAvg(ws,k){const a=wdays(ws).map(d=>hk(d)[k]).filter(v=>v!=null&&isFinite(v)).map(Number);return a.length?hkMean(a):null}
