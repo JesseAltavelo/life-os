@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796657012';
+const BUILD='1796657276';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -245,7 +245,7 @@ const save=()=>{try{localStorage.lifeos1=JSON.stringify(S)}catch(e){}try{ntPush(
 
 /* ---------- parsers ---------- */
 const routines=()=>{const o=[];let c;lines(S.cfg.routines).forEach(l=>{if(l[0]=='#'){const[n,s,d,dy,mw,es,h]=l.slice(1).split('|').map(x=>x.trim());c={id:slug(n),name:n,start:s||'09:00',dur:+d||30,days:dy||'1234567',mw:mw||'',ess:es==='1',hue:+h||200,steps:[]};o.push(c)}
- else if(c){const[t,m,k,sh]=l.split('|').map(x=>x.trim());c.steps.push({raw:t,min:+m||1,link:k||'',short:sh||''})}});return o};
+ else if(c){const[t,m,k,sh]=l.split('|').map(x=>x.trim());c.steps.push({raw:t,min:m===''||m==null||isNaN(+m)?1:Math.max(0,Math.round(+m)),link:k||'',short:sh||''})}});return o};
 const flows=()=>{const o={};let c;lines(S.cfg.flows).forEach(l=>{if(l[0]=='#'){c=l.slice(1).trim();o[c]=[]}else if(c){const[n,s]=l.split('|');o[c].push([n.trim(),+s||60])}});return o};
 const parseQ=t=>(t||'').split(';').filter(Boolean).map(x=>{const m=x.match(/^(.*?)@(https?:.*)$/);return m?{t:m[1].trim(),u:m[2].trim()}:{t:x.trim(),u:''}});
 const themes=()=>Object.fromEntries(lines(S.cfg.themes).map(l=>{const[d,learn,audio,train,sp,q]=l.split('|').map(x=>x.trim());return[+d,{learn,audio,train,sp,q:parseQ(q)}]}));
@@ -392,13 +392,13 @@ function stepGo(rid,ds,i){const r=routines().find(x=>x.id===rid),s=stepsOf(r,ds)
  if(k==='spotify'){setDone(ds,r,s,1);save();window.open(themeOf(ds).sp||'https://open.spotify.com','_blank');return}
  S.ctx={r:rid,d:ds,k:key(r,s),link:k,label:r.name+' › '+stripE(s.title)};save();
  if(k==='breathe'||k.startsWith('breathe:')){bgo(s.min,k.slice(8));return}
- if(k.startsWith('flow:'))startFlow(k.slice(5),s.min/s.full);
+ if(k.startsWith('flow:'))startFlow(k.slice(5),s.full?s.min/s.full||.1:1);
  if(k.startsWith('gym:')){if(!S.active)A.start({n:k.slice(4)});save();location.hash='#/train';go();return}
  location.hash=k.startsWith('flow:')?'#/run':'#/'+k;go()}
 function rnext(rid,ds){const r=routines().find(x=>x.id===rid),st=stepsOf(r,ds),i=st.findIndex(s=>!isDone(ds,r,s));
  if(i<0){RUN=null;wake(false);beep(3);sel=ds;location.hash='#/plan';return}
  const s=st[i];if(s.link){RUN=null;stepGo(rid,ds,i);return}
- RUN={rid,ds};startTimer(s.min*60,stripE(s.title),()=>{setDone(ds,r,s,1);RUN=null;wake(false);tdone(4);save();location.hash='#/r/'+rid+'/'+ds;go()})}
+ RUN={rid,ds};startTimer(s.min?s.min*60:10,stripE(s.title),()=>{setDone(ds,r,s,1);RUN=null;wake(false);tdone(4);save();location.hash='#/r/'+rid+'/'+ds;go()})}
 
 /* ---------- views ---------- */
 const seg=(opts,cur,act)=>`<div class=seg>`+opts.map(([k,l])=>`<button class="${String(cur)===String(k)?'on':''}" data-a=${act} data-v="${k}">${l}</button>`).join('')+`</div>`;
@@ -879,7 +879,7 @@ function vTypes(){const row=(href,i,name,desc,v)=>`<a class=lr href="${href}"><s
 function vNewTodo(d,tm){const du=[15,30,45,60,90,120,180];return`<a href="#/plan">‹ Calendar</a><h1>New to-do</h1><div class=card><input id=nt placeholder="What needs doing?"><small>Date</small><input id=ntd class=dt type=date value="${esc(d)}"><small>Time</small><input id=ntt class=dt type=time value="${esc(tm)}"><small>Duration</small><select id=ntu>${du.map(m=>`<option value=${m} ${m===30?'selected':''}>${m} min</option>`).join('')}</select><small>Description</small><textarea id=ntde rows=3 style="font-family:inherit"></textarea><button class="btn pri" data-a=tnadd>Add to-do</button></div>`}
 const PGS=[['fuel','Health'],['money','Budget'],['skill','Audio and watch list'],['meaning','Reflect'],['week','Weeks'],['todo','To-dos'],['body','Body: weight and photos'],['focus','Work focus'],['spotify','Spotify']];
 function srow(t,m,l){const o=(v,n)=>`<option value="${esc(v)}" ${l===v?'selected':''}>${esc(n)}</option>`;
- return`<div class=srow style="border-top:1px solid var(--hl);padding:12px 0"><div style="display:grid;grid-template-columns:1fr 72px;gap:8px"><input class=st-t placeholder="Step, e.g. Brush teeth" value="${esc(t||'')}"><input class=st-m type=number inputmode=numeric placeholder="min" value="${m||''}"></div><select class=st-l><option value="">No page, just tick it</option><optgroup label="Open a page">${PGS.map(p=>o(p[0],p[1])).join('')}</optgroup><optgroup label="Timed workouts (starts the timer)">${Object.keys(flows()).map(n=>o('flow:'+n,n)).join('')}</optgroup><optgroup label="Gym workouts">${o('train','Any gym workout (I choose)')}${Object.keys(tpls()).map(n=>o('gym:'+n,n)).join('')}</optgroup></select><div style="display:flex;gap:8px"><button class=btn data-a=rtnup aria-label="Move step up" style="flex:none;min-width:44px">↑</button><button class=btn data-a=rtndn aria-label="Move step down" style="flex:none;min-width:44px">↓</button><button class=btn data-a=rtnrm style="flex:1">Remove step</button></div></div>`}
+ return`<div class=srow style="border-top:1px solid var(--hl);padding:12px 0"><div style="display:grid;grid-template-columns:1fr 72px;gap:8px"><input class=st-t placeholder="Step, e.g. Brush teeth" value="${esc(t||'')}"><input class=st-m type=number inputmode=numeric placeholder="min" min=0 value="${m===0||m==='0'?0:m||''}"></div><select class=st-l><option value="">No page, just tick it</option><optgroup label="Open a page">${PGS.map(p=>o(p[0],p[1])).join('')}</optgroup><optgroup label="Breathing (starts the timer)">${o('breathe','Bedtime breathing (2 phases)')}${o('breathe:Box','Box breathing 4-4-4-4')}</optgroup><optgroup label="Timed workouts (starts the timer)">${Object.keys(flows()).map(n=>o('flow:'+n,n)).join('')}</optgroup><optgroup label="Gym workouts">${o('train','Any gym workout (I choose)')}${Object.keys(tpls()).map(n=>o('gym:'+n,n)).join('')}</optgroup></select><div style="display:flex;gap:8px"><button class=btn data-a=rtnup aria-label="Move step up" style="flex:none;min-width:44px">↑</button><button class=btn data-a=rtndn aria-label="Move step down" style="flex:none;min-width:44px">↓</button><button class=btn data-a=rtnrm style="flex:1">Remove step</button></div></div>`}
 const wsrc=cur=>{const o=(v,n)=>`<option value="${esc(v)}" ${cur===v?'selected':''}>${esc(n)}</option>`,base=[['lift','Gym workouts finished (count)'],['weigh','Days weighed in'],['focush','Work focus time (hours)'],['focus','Work focus blocks finished (count)'],['focusm','Work focus minutes'],['steps','Days at step target'],['water','Days at water target'],['diet','Days near your calorie target'],['med','Days with box breathing'],['jr','Days journaled'],['rev','Weekly review done'],['x','Manual counter (+ and −)']],ids=[...base.map(x=>x[0]),...routines().map(r=>'r:'+r.id),...Object.keys(tpls()).map(n=>'gym:'+n),...Object.keys(flows()).map(n=>'flow:'+n)];
  return`<select class=w-s data-c=wkr><optgroup label="Fills in by itself">${base.map(x=>o(x[0],x[1])).join('')}</optgroup><optgroup label="My routines (days finished)">${routines().map(r=>o('r:'+r.id,r.name)).join('')}</optgroup><optgroup label="Gym workouts (sessions)">${Object.keys(tpls()).map(n=>o('gym:'+n,n)).join('')}</optgroup><optgroup label="Timed workouts (sessions)">${Object.keys(flows()).map(n=>o('flow:'+n,n)).join('')}</optgroup>${ids.includes(cur)?'':o(cur,'Custom: '+cur)}</select>`};
 const wrow=(n,c,m,src)=>`<div class=wrow style="border-top:1px solid var(--hl);padding:12px 0"><input class=w-n data-c=wkr placeholder="Target name" value="${esc(n||'')}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><small>Full target</small><input class=w-c data-c=wkr type=number inputmode=numeric value="${c??''}"></div><div><small>Minimum</small><input class=w-m data-c=wkr type=number inputmode=numeric value="${m??''}"></div></div><small>Counts from</small>${wsrc(src||'x')}<button class=btn data-a=wkrm>Remove</button></div>`;
@@ -961,8 +961,8 @@ rtnrow:()=>{$('#rows').insertAdjacentHTML('beforeend',srow('','',''));return fal
 rtnrm:(d,el)=>{el.closest('.srow').remove();return false},
 rtnup:(d,el)=>{const r=el.closest('.srow'),p=r.previousElementSibling;if(p)p.before(r);r.scrollIntoView({block:'nearest'});return false},
 rtndn:(d,el)=>{const r=el.closest('.srow'),n=r.nextElementSibling;if(n)n.after(r);r.scrollIntoView({block:'nearest'});return false},
-rtnsave:({id})=>{const n=$('#rn').value.replace(/\|/g,' ').trim(),rows=[...document.querySelectorAll('.srow')].map(r=>({t:r.querySelector('.st-t').value.replace(/\|/g,' ').trim(),m:+r.querySelector('.st-m').value||0,l:r.querySelector('.st-l').value})).filter(x=>x.t);if(!n||!rows.length){alert('Give the routine a name and at least one step');return false}
- const old=id!=='new'?routines().find(x=>x.id===id):null,keep=old?Object.fromEntries(old.steps.map(x=>[x.raw,x.short])):{},sum=rows.reduce((a,x)=>a+(x.m||1),0),body=rows.map(x=>x.t+'|'+(x.m||1)+'|'+x.l+(keep[x.t]?'|'+keep[x.t]:'')).join('\n');
+rtnsave:({id})=>{const n=$('#rn').value.replace(/\|/g,' ').trim(),rows=[...document.querySelectorAll('.srow')].map(r=>({t:r.querySelector('.st-t').value.replace(/\|/g,' ').trim(),m:(v=>v===''?1:Math.max(0,Math.round(+v)||0))(r.querySelector('.st-m').value.trim()),l:r.querySelector('.st-l').value})).filter(x=>x.t);if(!n||!rows.length){alert('Give the routine a name and at least one step');return false}
+ const old=id!=='new'?routines().find(x=>x.id===id):null,keep=old?Object.fromEntries(old.steps.map(x=>[x.raw,x.short])):{},sum=Math.max(1,rows.reduce((a,x)=>a+x.m,0)),body=rows.map(x=>x.t+'|'+x.m+'|'+x.l+(keep[x.t]?'|'+keep[x.t]:'')).join('\n');
  if(old){const o=[];let skip=0;lines(S.cfg.routines).forEach(l=>{if(l[0]==='#'){const p=l.slice(1).split('|');skip=slug(p[0].trim())===id;if(skip){p[0]=n;p[2]=sum;o.push('# '+p.join('|'));o.push(body)}else o.push(l)}else if(!skip)o.push(l)});S.cfg.routines=o.join('\n')}
  else S.cfg.routines=(S.cfg.routines?S.cfg.routines.trim()+'\n':'')+`# ${n}|08:00|${sum}|1234567||0|${Math.floor(Math.random()*360)}\n`+body;
  save();location.hash='#/rtn';return false},
