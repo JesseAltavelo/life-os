@@ -62,6 +62,9 @@ struct WebView: UIViewRepresentable {
         config.websiteDataStore = .default()
         // The web app posts to window.webkit.messageHandlers.lifeos
         config.userContentController.add(context.coordinator, name: "lifeos")
+        // Tells the web app which native build runs it (for sounds that only newer builds have).
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+        config.userContentController.addUserScript(WKUserScript(source: "window.LIFEOS_BUILD=\(Int(build) ?? 0);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
