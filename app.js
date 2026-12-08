@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796722584';
+const BUILD='1796770171';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -1042,7 +1042,7 @@ document.addEventListener('click',e=>{tapUnlock();const el=e.target.closest('[da
 document.addEventListener('input',e=>{const f=I[e.target.dataset.c];if(f){f(e.target);save()}});
 document.addEventListener('change',e=>{if(e.target.id!=='imp')return;const f=e.target.files[0];if(!f)return;f.text().then(t=>{S=load(JSON.parse(t));save();go()}).catch(()=>alert('Invalid backup file'))});
 document.addEventListener('touchend',unlock,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tapUnlock();if(T)sched();tick();if(T||B)wake(true);gsync(false);tflush();chk()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tapUnlock();if(T)sched();tick();if(T||B)wake(true);gsync(false);tflush().then(()=>tget(1));chk()}});
 
 /* ---------- router ---------- */
 /* Google Calendar read sync (via your own tiny proxy) */
@@ -1065,9 +1065,16 @@ async function tflush(){const g=S.gcal;if(tbusy||!g.proxy||!g.key||!g.tds)return
 setTimeout(tflush,2500);
 setTimeout(()=>{if(!S.fvm){S.fv='auto';S.fvm=1;save()}if(!S.mgr1){S.miles=fmiles()+1000;S.mgr1=1;save();if(location.hash.startsWith('#/focus'))go()}},0);
 // To-dos changed in Google Calendar (date, time, length, title) come back into Life OS. Local edits not yet sent win.
-function tpull(){const p=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());let ch=0;(S.todo||[]).forEach(x=>{if(!x.id||!x.sy||x.done)return;const e=TDEV.find(v=>v.u.split('@')[0]==='lo'+x.id);if(!e)return;const due=ymd(e.s),time=e.ad?'':p(e.s.getHours())+':'+p(e.s.getMinutes()),dur=e.ad?(x.dur||30):Math.max(5,Math.round((e.e-e.s)/6e4));if(x.due!==due||(x.time||'')!==time||(!e.ad&&(x.dur||30)!==dur)||(e.t&&e.t!==x.t)){x.due=due;x.time=time;if(!e.ad)x.dur=dur;if(e.t)x.t=e.t;ch=1}});if(ch)save()}
+function tpull(L){const p=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());let ch=0;(S.todo||[]).forEach(x=>{if(!x.id||!x.sy||x.done)return;const e=L.find(v=>v.u.split('@')[0]==='lo'+x.id);if(!e)return;const due=ymd(e.s),time=e.ad?'':p(e.s.getHours())+':'+p(e.s.getMinutes()),dur=e.ad?(x.dur||30):Math.max(5,Math.round((e.e-e.s)/6e4));if(x.due!==due||(x.time||'')!==time||(!e.ad&&(x.dur||30)!==dur)||(e.t&&e.t!==x.t)){x.due=due;x.time=time;if(!e.ad)x.dur=dur;if(e.t)x.t=e.t;ch=1}});if(ch)save();return ch}
+// Faster path: ask the worker for the to-do events straight from the Calendar API. When this works, the slow iCal feed is not used for to-dos.
+let TAPI=0,tgbusy=0;
+async function tget(force){const g=S.gcal;if(tgbusy||tbusy||!g.proxy||!g.key||!g.tds||(!force&&Date.now()-TAPI<6e4))return;tgbusy=1;
+ try{const r=await fetch(new URL('todo',g.proxy.endsWith('/')?g.proxy:g.proxy+'/').href,{headers:{'x-key':g.key}});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j))throw Error('bad list');
+  const dt=v=>/^\d{4}-\d\d-\d\d$/.test(v)?new Date(v+'T00:00'):new Date(v);
+  if(!tbusy&&tpull(j.map(e=>({u:'lo'+e.id,t:e.t,s:dt(e.s),e:dt(e.e),ad:e.ad}))))go();TAPI=Date.now()}catch(e){}tgbusy=0}
+setInterval(()=>{if(!document.hidden)tget()},6e4);setTimeout(()=>tget(1),3500);
 async function gsync(force){const g=S.gcal;if(gbusy||!g.url||!g.proxy||(!force&&Date.now()-g.t<9e5))return;gbusy=true;
- try{await loadICAL();const r=await fetch(g.proxy+(g.proxy.includes('?')?'&':'?')+'u='+encodeURIComponent(g.url));if(!r.ok)throw Error('HTTP '+r.status);g.evs=parseICS(await r.text());tpull();ulSplit();g.t=Date.now();g.err=''}catch(e){g.err=String(e.message||e)}
+ try{await loadICAL();const r=await fetch(g.proxy+(g.proxy.includes('?')?'&':'?')+'u='+encodeURIComponent(g.url));if(!r.ok)throw Error('HTTP '+r.status);g.evs=parseICS(await r.text());if(Date.now()-TAPI>36e5)tpull(TDEV);ulSplit();g.t=Date.now();g.err=''}catch(e){g.err=String(e.message||e)}
  gbusy=false;save();go()}
 
 /* pinch to zoom the calendar time axis */

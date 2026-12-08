@@ -29,6 +29,11 @@ export default{async fetch(req,env){
    return new Response(tx,{status:r.status,headers:{...h,'Content-Type':'application/json'}})}catch(e){try{await env.TOK.put('dbg:error',JSON.stringify({t:Date.now(),e:String(e.message)}),{expirationTtl:172800})}catch(x){}return new Response(JSON.stringify({error:String(e.message)}),{status:500,headers:{...h,'Content-Type':'application/json'}})}}
  if(p==='/todo'){if(req.headers.get('x-key')!==env.KEY)return new Response('wrong key',{status:403,headers:h});
   try{const at=await token(env),A={Authorization:'Bearer '+at,'Content-Type':'application/json'};
+   // List Life OS to-do events straight from the Calendar API, so moves in Google show up at once (the iCal feed can lag for hours).
+   if(req.method==='GET'){const out=[];let pt='';const q={timeMin:new Date(Date.now()-14*864e5).toISOString(),timeMax:new Date(Date.now()+120*864e5).toISOString(),singleEvents:'true',maxResults:'2500',fields:'nextPageToken,items(id,status,summary,start,end)'};
+    for(let i=0;i<5;i++){const r=await fetch(CAL.slice(0,-1)+'?'+new URLSearchParams(pt?{...q,pageToken:pt}:q),{headers:A});if(!r.ok)return new Response(await r.text(),{status:r.status,headers:h});const j=await r.json();
+     (j.items||[]).forEach(e=>{if(e.id&&e.id.startsWith('lo')&&e.status!=='cancelled')out.push({id:e.id.slice(2),t:(e.summary||'').replace(/^✓ /,''),s:e.start&&(e.start.dateTime||e.start.date),e:e.end&&(e.end.dateTime||e.end.date),ad:!!(e.start&&e.start.date)})});pt=j.nextPageToken;if(!pt)break}
+    return new Response(JSON.stringify(out),{headers:{...h,'Content-Type':'application/json'}})}
    if(req.method==='DELETE'){const r=await fetch(CAL+'lo'+url.searchParams.get('id'),{method:'DELETE',headers:A});return new Response(null,{status:r.status===410?404:r.status,headers:h})}
    const t=await req.json(),id='lo'+t.id,b=JSON.stringify(body(t));
    let r=await fetch(CAL+id,{method:'PUT',headers:A,body:b});
