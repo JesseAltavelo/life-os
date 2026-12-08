@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1796770171';
+const BUILD='1796771331';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -1073,8 +1073,14 @@ async function tget(force){const g=S.gcal;if(tgbusy||tbusy||!g.proxy||!g.key||!g
   const dt=v=>/^\d{4}-\d\d-\d\d$/.test(v)?new Date(v+'T00:00'):new Date(v);
   if(!tbusy&&tpull(j.map(e=>({u:'lo'+e.id,t:e.t,s:dt(e.s),e:dt(e.e),ad:e.ad}))))go();TAPI=Date.now()}catch(e){}tgbusy=0}
 setInterval(()=>{if(!document.hidden)tget()},6e4);setTimeout(()=>tget(1),3500);
-async function gsync(force){const g=S.gcal;if(gbusy||!g.url||!g.proxy||(!force&&Date.now()-g.t<9e5))return;gbusy=true;
- try{await loadICAL();const r=await fetch(g.proxy+(g.proxy.includes('?')?'&':'?')+'u='+encodeURIComponent(g.url));if(!r.ok)throw Error('HTTP '+r.status);g.evs=parseICS(await r.text());if(Date.now()-TAPI>36e5)tpull(TDEV);ulSplit();g.t=Date.now();g.err=''}catch(e){g.err=String(e.message||e)}
+// Events straight from the Calendar API through the worker. Same shape as parseICS gives, so bindings (u:<iCal UID>) keep working.
+async function gapi(){const g=S.gcal,r=await fetch(new URL('events',g.proxy.endsWith('/')?g.proxy:g.proxy+'/').href,{headers:{'x-key':g.key}});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j))throw Error('bad list');
+ const dt=v=>/^\d{4}-\d\d-\d\d$/.test(v)?new Date(v+'T00:00'):new Date(v),out=[],td=[];
+ j.forEach(e=>{const s=dt(e.s),en=e.e?dt(e.e):s;if(/#lifeos-todo/.test(e.d)){td.push({u:e.id,t:e.t.replace(/^✓ /,''),s,e:en,ad:e.ad});return}if(/#\/r\//.test(e.d))return;out.push({t:e.t||'(no title)',s:s.getTime(),e:en.getTime(),ad:e.ad,u:e.u,rc:e.rc,d:e.d})});
+ TDEV=td;return out}
+async function gsync(force){const g=S.gcal;if(gbusy||!g.proxy||!(g.url||g.key)||(!force&&Date.now()-g.t<(g.key?12e4:9e5)))return;gbusy=true;
+ try{if(g.key){try{g.evs=await gapi();tpull(TDEV);ulSplit();g.t=Date.now();g.err='';g.src='api';throw 0}catch(e){if(e===0)throw 0;if(!g.url)throw e}}
+  await loadICAL();const r=await fetch(g.proxy+(g.proxy.includes('?')?'&':'?')+'u='+encodeURIComponent(g.url));if(!r.ok)throw Error('HTTP '+r.status);g.evs=parseICS(await r.text());if(Date.now()-TAPI>36e5)tpull(TDEV);ulSplit();g.t=Date.now();g.err='';g.src='ical'}catch(e){if(e!==0)g.err=String(e.message||e)}
  gbusy=false;save();go()}
 
 /* pinch to zoom the calendar time axis */
