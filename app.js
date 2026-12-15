@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1797345404';
+const BUILD='1797346792';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -20,7 +20,7 @@ const base=()=>location.origin+location.pathname;
 const td=()=>D();
 
 /* ---------- defaults (everything is editable in Life > Settings) ---------- */
-const VER=19;
+const VER=20;
 const DEF={v:VER,soc:{},foods:[],fd:{},sets:[],fday:'',bw:{},bgoal:0,bp:[],foc:null,fs:[],fchain:null,gd:{w:8,h:6,it:[],bf:0,pend:[]},fsp:'daisy',fsel:null,fpick:null,fmv:null,gh:[],start:D(),mode:{},wmode:{},short:{},chk:{},water:{},steps:{},port:{},ing:{},z:.75,tcol:{},bname:{},bcol:{},nl:{},own:0,tdel:[],bind:{},notes:{},gcal:{url:'',proxy:'',key:'',tds:0,t:0,evs:[],err:''},supp:{},hab:{},jr:{},med:{},todo:[],log:[],active:null,tx:[],paid:{},rev:{},wx:{},timer:null,ctx:null,
 cfg:{
 kcalT:2400,protT:130,
@@ -251,6 +251,15 @@ Wrist and forearm stretch|60`}
   c.routines=out.join('\n');
   if(ren){const[id,a,b]=ren;Object.values(s.chk||{}).forEach(o=>{if(o&&o[id+'|'+a]!=null){o[id+'|'+b]=o[id+'|'+a];delete o[id+'|'+a]}})}
   s.mode={};s.short={}}
+ if(s.cfg&&!s.cfg.nmt2){const c=s.cfg;c.nmt2=1;
+  // Breathe steps leave the routines. Their minutes go to the Reflect step of the same routine.
+  const blk=[];let cur=null;(c.routines||'').split('\n').forEach(l=>{if(l.trim()[0]==='#'){cur={h:l,st:[]};blk.push(cur)}else if(cur)cur.st.push(l);else blk.push({h:null,st:[l]})});
+  blk.forEach(b=>{if(!b.h)return;let add=0;b.st=b.st.filter(l=>{const p=l.split('|').map(x=>x.trim());if(!p[0])return true;if((p[2]||'').startsWith('breathe')||/breath/i.test(p[0])){add+=+p[1]||0;return false}return true});
+   if(add){const i=b.st.findIndex(l=>{const p=l.split('|').map(x=>x.trim());return p[2]==='meaning'||/reflect/i.test(p[0])});if(i>=0){const p=b.st[i].split('|');p[1]=String((+p[1]||0)+add);b.st[i]=p.join('|')}}});
+  c.routines=blk.map(b=>(b.h!=null?[b.h]:[]).concat(b.st).join('\n')).join('\n');
+  // Cardio days (4x4, Zone 2, soccer) become rest days. Active minutes covers cardio now.
+  c.themes=(c.themes||'').split('\n').map(l=>{const p=l.split('|');if(p.length>3&&/4x4|zone ?2|cardio|soccer|hard session|long easy/i.test(p[3]))p[3]='Rest';return p.join('|')}).join('\n');
+  s.soc={}}
  if(s.cfg){if(s.cfg.ringM==null)s.cfg.ringM=500;if(s.cfg.ringE==null)s.cfg.ringE=30;if(s.cfg.ringS==null)s.cfg.ringS=12}
  s.v=VER;return s}
 let S;try{S=load(JSON.parse(localStorage.lifeos1))}catch(e){S=load()}
@@ -610,14 +619,16 @@ const mlab=x=>x.np?(x.k==='focus'?'No focus time in calendar':'No workout in cal
    A day the habit is not planned (gym rest day, routine not on that weekday) is neutral. */
 const HC=[['#f59e0b','#b45309'],['#ef4444','#c81e1e'],['#16a34a','#15803d'],['#0ea5e9','#0369a1'],['#f97316','#c2410c'],['#6366f1','#4f46e5'],['#ec4899','#be185d'],['#14b8a6','#0f766e'],['#a855f7','#7e22ce'],['#84cc16','#4d7c0f']];
 function habits(){const R=routines(),mr=R.find(r=>/morning/i.test(r.name)),er=R.find(r=>/evening/i.test(r.name)),H=[],a=(id,n,sn,k,r)=>H.push({id,n,sn,c:HC[k][0],tc:HC[k][1],r});
- if(mr)a('mr',mr.name,'Morning',0,mr);a('gym','Workout','Workout',1);a('steps','Steps','Steps',2);a('azm','Active minutes','Active',7);a('water','Water','Water',3);a('diet','Calories','Calories',4);a('focus','Work focus','Focus',8);if(er)a('er',er.name,'Evening',5,er);a('refl','Reflect','Reflect',6);a('rev','Weekly review','Review',9);return H}
+ if(mr)a('mr',mr.name,'Morning',0,mr);a('gym','Workout','Workout',1);a('steps','Steps','Steps',2);a('azm','Active minutes','Active',7);a('water','Water','Water',3);a('diet','Calories','Calories',4);a('focus','Work focus','Focus',8);if(er)a('er',er.name,'Evening',5,er);if(!R.some(r=>r.steps.some(s=>s.link==='meaning'||/reflect/i.test(s.raw))))a('refl','Reflect','Reflect',6);a('rev','Weekly review','Review',9);return H}
 const dTgt=(src,def)=>{const r=dayRows().find(x=>x.src===src);return r&&r.f||def};
 const kfmt=l=>l>=1000?(l/1000).toFixed(1).replace(/\.0$/,'')+'k':String(r0(l));
 const _HD=new Map();let _HDt=0;
 function hDay(h,d){if(Date.now()-_HDt>1500){_HD.clear();_HDt=Date.now()}const k=h.id+d;if(!_HD.has(k))_HD.set(k,hDay0(h,d));return _HD.get(k)}
+const gymDone=d=>S.log.some(l=>l.date===d)||(S.fl||[]).some(x=>x.d===d);
 function hDay0(h,d){const t=D();if(d>t||d<S.start)return{p:0,out:1};
  if(h.r){const r=h.r;if(!r.days.includes(dow(d)))return{p:0};const st=stepsOf(r,d),n=st.filter(s=>isDone(d,r,s)).length;return{p:1,v:st.length&&n===st.length?'f':n?'p':'',det:n+'/'+st.length,hr:'#/r/'+r.id+'/'+d}}
- if(h.id==='gym'){const tn=themeOf(d).train,pl=!!tn&&tn!=='Rest',ok=S.log.some(l=>l.date===d)||(S.fl||[]).some(x=>x.d===d)||(tn==='Soccer match'&&(S.soc||{})[weekStart(d)]===2);let np=0;
+ if(h.id==='gym'){const tn=themeOf(d).train,pl=!!tn&&tn!=='Rest',ok=gymDone(d);let np=0;
+  if(pl&&!ok&&d<t){const wd=wdays(weekStart(d)),need=wd.filter(x=>{const n=themeOf(x).train;return!!n&&n!=='Rest'}).length,got=wd.filter(x=>x<=t&&gymDone(x)).length;if(got>=need)return{p:0,mk:1}}
   if(pl&&!ok&&d===t){const it=dayItems(d).find(x=>x.k==='train');np=it&&it.np?1:0}return{p:pl||ok?1:0,v:ok?'f':'',det:tn||'',hr:'#/train',np}}
  if(h.id==='steps'){const T=dTgt('steps',+S.cfg.stepsT||8000),v=S.steps[d]||0;return{p:1,v:v>=T?'f':'',det:kfmt(Math.max(0,T-v))+' left',hr:'#/fuel'}}
  if(h.id==='water'){const T=dTgt('water',+S.cfg.waterT||2500),v=S.water[d]||0;return{p:1,v:v>=T?'f':'',det:(Math.max(0,T-v)/1000).toFixed(1).replace(/\.0$/,'')+' L left',hr:'#/fuel'}}
@@ -658,7 +669,7 @@ function habGrid(){const N=14,t=D(),H=habits(),days=[...Array(N)].map((_,i)=>add
  return`<div class=card style="padding:8px;overflow:hidden"><table style="border-collapse:separate;border-spacing:1.5px;width:100%;table-layout:fixed"><colgroup><col style="width:96px">${'<col>'.repeat(N)}<col style="width:22px"></colgroup>
  <tr><th></th>${days.map((d,i)=>`<th style="font:400 9px var(--mono);color:${d===t?'var(--g)':'var(--m)'};text-align:left;white-space:nowrap">${(N-1-i)%7===0?+d.slice(8):''}</th>`).join('')}<th style="font:400 9px var(--mono);color:var(--m);text-align:right">${ic('flame',11)}</th></tr>${rows}</table>
  <div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:11px;color:var(--m)">${lg('background:var(--ok)','Done')}${lg('background:#16a34a55','Part done')}<span style="display:inline-flex;align-items:center;gap:4px"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;border:1px dashed var(--hl);position:relative"><i style="position:absolute;left:3px;top:3px;width:4px;height:4px;border-radius:50%;background:var(--m);opacity:.45"></i></i>Not planned, fine</span><span style="display:inline-flex;align-items:center;gap:4px"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:color-mix(in srgb,var(--m) 55%,transparent);color:var(--c);font:600 9px/11px system-ui;text-align:center;font-style:normal">×</i>Missed</span>${lg('box-shadow:inset 0 0 0 1.5px var(--r)','2 in a row')}${lg('box-shadow:inset 0 0 0 1.5px #e8a33d','Still to do')}</div></div>
- <small style="display:block;margin:4px 2px 0">One miss is fine. Avoid two planned days in a row. Tap a routine to see its steps. The last column is your streak in days.</small>`
+ <small style="display:block;margin:4px 2px 0">One miss is fine. Avoid two planned days in a row. If you still reach your workouts for the week, missed workout days turn into not planned. Tap a routine to see its steps. The last column is your streak in days.</small>`
  +fold('Streaks','now · best · % done',stats.replace('border-top:1px solid var(--hl)','border-top:0'))}
 function missBanner(d,t){if(d>t||d<S.start)return'';const m=todayItems(d).filter(x=>!x.st),isT=d===t,np=m.filter(x=>x.np),td=m.filter(x=>!x.np),day=new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'});
  if(!m.length)return`<div class=card style="border:2px solid var(--ok);display:flex;gap:8px;align-items:center;margin:8px 0;padding:10px 14px"><span style="color:var(--ok);display:flex">${ic('check',18)}</span><b style="font-weight:500;font-size:14px">${isT?'Nothing left to do today':'Nothing missed on '+day}</b></div>`;
@@ -873,8 +884,6 @@ function vProgress(w){return`<a href="#/${HB}">‹ ${HB==='more'?'More':'Calenda
 function hWeek(ws){const t=D(),H=habits();let n=0,k=0;wdays(ws).forEach(d=>{if(d>t||d<S.start)return;H.forEach(h=>{const x=hDay(h,d);if(!x.p||(d===t&&x.v!=='f'))return;n++;if(x.v==='f')k++})});return n?Math.round(k/n*100):0}
 function vWeek(w){const t=D(),cw=weekStart(t),ws=w||cw,fd=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}),cur=ws===cw;
  let h=secH('calendar',cur?'This week':fd(ws)+' – '+fd(addD(ws,6)),`<small style="margin:0;font-family:var(--mono)">${hWeek(ws)}% of habits done</small>`);
- const so=(S.soc||{})[ws]||0;
- h+=`<div class=card><div style="display:flex;align-items:center;gap:10px"><b style="font-weight:500;flex:1">Sunday cardio</b><div class=seg style="margin:0;flex:none"><button class="${so?'':'on'}" data-a=soc data-v=0 data-w="${ws}">4x4</button><button class="${so?'on':''}" data-a=soc data-v=1 data-w="${ws}">Soccer</button></div></div>${so===1?`<button class="btn pri" data-a=socdone data-w="${ws}" style="margin-top:8px">${ic('check')} Mark soccer played</button>`:so===2?`<small>${ic('check')} Soccer played. Counts as cardio this week.</small>`:''}</div>`;
  h+=hkWeekCard(ws);
  let aw='';for(let x=cw,i=0;x>=weekStart(S.start)&&i<26;x=addD(x,-7),i++){aw+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-top:1px solid var(--hl)"><b style="font-size:14px;font-weight:500">${fd(x)} – ${fd(addD(x,6))}</b><small style="margin:0;font-family:var(--mono)">${hWeek(x)}% of habits done</small></div>`}
  return h+fold('Past weeks',Math.min(26,Math.round((new Date(cw)-new Date(weekStart(S.start)))/6048e5)+1)+' weeks',aw)}
