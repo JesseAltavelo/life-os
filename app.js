@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1797346792';
+const BUILD='1797346981';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -633,7 +633,7 @@ function hDay0(h,d){const t=D();if(d>t||d<S.start)return{p:0,out:1};
  if(h.id==='steps'){const T=dTgt('steps',+S.cfg.stepsT||8000),v=S.steps[d]||0;return{p:1,v:v>=T?'f':'',det:kfmt(Math.max(0,T-v))+' left',hr:'#/fuel'}}
  if(h.id==='water'){const T=dTgt('water',+S.cfg.waterT||2500),v=S.water[d]||0;return{p:1,v:v>=T?'f':'',det:(Math.max(0,T-v)/1000).toFixed(1).replace(/\.0$/,'')+' L left',hr:'#/fuel'}}
  if(h.id==='diet'){const kt=+S.cfg.kcalT||0;if(!kt)return{p:0};const P=dTgt('diet',90)/100;return{p:1,v:dietPct(d)>=P?'f':'',det:r0(Math.max(0,kt*P-dk(d).k))+' kcal left',hr:'#/fuel'}}
- if(h.id==='azm'){const T=azmT(),v=azmOf(d);return{p:1,v:v>=T?'f':'',det:r0(Math.max(0,T-v))+' min left',hr:'#/fuel'}}
+ if(h.id==='azm'){const T=azmT(),v=azmOf(d),W=azmW(),wk=wdays(weekStart(d)).filter(x=>x<=t&&x>=S.start).reduce((n,x)=>n+azmOf(x),0);if(v<T&&wk>=W)return{p:0,mk:1};return{p:1,v:v>=T?'f':'',det:r0(Math.max(0,W-wk))+' left this week',hr:'#/fuel'}}
  if(h.id==='focus'){const m=fmin(d),pl=dow(d)<6,ok=m>=180;if(!pl&&!ok)return{p:0};let np=0;if(pl&&!ok&&d===t){const it=dayItems(d).find(x=>x.k==='focus');np=it&&it.np?1:0}return{p:1,v:ok?'f':'',det:(m/60).toFixed(1)+' / 3 h',hr:'#/focus',np}}
  if(h.id==='rev'){if(dow(d)!==7)return{p:0};return{p:1,v:S.rev[weekStart(d)]?.done?'f':'',det:'',hr:'#/meaning'}}
  if(h.id==='refl'){const ok=(S.nl.meaning||[]).some(e=>e.d===d)||!!(S.jr[d]&&(S.jr[d].g||S.jr[d].w||S.jr[d].t))||occ(d).some(r=>stepsOf(r,d).some(s=>s.link==='meaning'&&isDone(d,r,s)));return{p:1,v:ok?'f':'',det:'',hr:'#/meaning'}}
@@ -669,7 +669,7 @@ function habGrid(){const N=14,t=D(),H=habits(),days=[...Array(N)].map((_,i)=>add
  return`<div class=card style="padding:8px;overflow:hidden"><table style="border-collapse:separate;border-spacing:1.5px;width:100%;table-layout:fixed"><colgroup><col style="width:96px">${'<col>'.repeat(N)}<col style="width:22px"></colgroup>
  <tr><th></th>${days.map((d,i)=>`<th style="font:400 9px var(--mono);color:${d===t?'var(--g)':'var(--m)'};text-align:left;white-space:nowrap">${(N-1-i)%7===0?+d.slice(8):''}</th>`).join('')}<th style="font:400 9px var(--mono);color:var(--m);text-align:right">${ic('flame',11)}</th></tr>${rows}</table>
  <div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:11px;color:var(--m)">${lg('background:var(--ok)','Done')}${lg('background:#16a34a55','Part done')}<span style="display:inline-flex;align-items:center;gap:4px"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;border:1px dashed var(--hl);position:relative"><i style="position:absolute;left:3px;top:3px;width:4px;height:4px;border-radius:50%;background:var(--m);opacity:.45"></i></i>Not planned, fine</span><span style="display:inline-flex;align-items:center;gap:4px"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:color-mix(in srgb,var(--m) 55%,transparent);color:var(--c);font:600 9px/11px system-ui;text-align:center;font-style:normal">×</i>Missed</span>${lg('box-shadow:inset 0 0 0 1.5px var(--r)','2 in a row')}${lg('box-shadow:inset 0 0 0 1.5px #e8a33d','Still to do')}</div></div>
- <small style="display:block;margin:4px 2px 0">One miss is fine. Avoid two planned days in a row. If you still reach your workouts for the week, missed workout days turn into not planned. Tap a routine to see its steps. The last column is your streak in days.</small>`
+ <small style="display:block;margin:4px 2px 0">One miss is fine. Avoid two planned days in a row. If you still reach your weekly workouts or active minutes, the missed days of that week turn into not planned. Tap a routine to see its steps. The last column is your streak in days.</small>`
  +fold('Streaks','now · best · % done',stats.replace('border-top:1px solid var(--hl)','border-top:0'))}
 function missBanner(d,t){if(d>t||d<S.start)return'';const m=todayItems(d).filter(x=>!x.st),isT=d===t,np=m.filter(x=>x.np),td=m.filter(x=>!x.np),day=new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'});
  if(!m.length)return`<div class=card style="border:2px solid var(--ok);display:flex;gap:8px;align-items:center;margin:8px 0;padding:10px 14px"><span style="color:var(--ok);display:flex">${ic('check',18)}</span><b style="font-weight:500;font-size:14px">${isT?'Nothing left to do today':'Nothing missed on '+day}</b></div>`;
