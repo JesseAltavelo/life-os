@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1797337814';
+const BUILD='1797344339';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -632,11 +632,13 @@ function hBest(h){const t=D();let n=0,m=0,b=0;for(let d=S.start>addD(t,-365)?S.s
 // Marks missed planned days that sit next to another missed planned day.
 function hTwo(xs){const t=D(),P=xs.filter(x=>x.p&&!(x.d===t&&x.v!=='f'));P.forEach((x,i)=>{if(x.v!=='f'&&((P[i-1]&&P[i-1].v!=='f')||(P[i+1]&&P[i+1].v!=='f')))x.two=1});return xs}
 function habitStrip(d,t){if(d>t||d<S.start)return'';const isT=d===t;let left=0;
- const ch=habits().map(h=>{const x=hDay(h,d);if(!x.p)return'';const ok=x.v==='f';if(!ok)left++;const risk=isT&&!ok&&hRisk(h,d),det=ok?'':isT?(x.np?'not planned':x.det):'missed';
+ let np=0;const ch=habits().map(h=>{const x=hDay(h,d);if(!x.p)return'';np++;const ok=x.v==='f';if(ok)return'';left++;const risk=isT&&!ok&&hRisk(h,d),det=ok?'':isT?(x.np?'not planned':x.det):'missed';
   return`<button data-a=hgo data-h="${x.hr}" aria-label="${esc(h.n+(ok?' done':' '+det)+(risk?', missed last time':''))}" style="display:inline-flex;align-items:center;gap:5px;height:28px;min-height:28px;margin:0;padding:0 9px;border-radius:8px;flex:none;white-space:nowrap;font-size:12px;font-weight:600;position:relative;${ok?`background:${h.tc};border:1.5px solid ${h.tc};color:#fff`:isT?`background:var(--c);border:1.5px solid ${h.c};color:${h.tc}`:`background:var(--c);border:1.5px solid var(--hl);color:var(--t2)`}">${ok?ic('check',13):''}${risk?'<span style="font-size:10px;line-height:14px;color:#fff;background:var(--a);border-radius:4px;padding:0 4px">2×</span>':''}${esc(h.sn)}${det?` <span style="font-weight:400;color:var(--t2)">${esc(det)}</span>`:''}${x.np?`<i style="position:absolute;right:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#e05252;border:1.5px solid var(--bg)"></i>`:''}</button>`}).join('');
- if(!ch)return'';
+ if(!np)return'';
  return`<div style="display:flex;gap:6px;align-items:center;overflow-x:auto;margin:4px -16px 2px;padding:4px 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch"><a href="#/habits" style="flex:none;font-size:12px;font-weight:600;color:var(--t2);text-decoration:none;white-space:nowrap">${left?left+(isT?' left':' missed'):'All done'} ›</a>${ch}</div>`}
-function vHabits(){const N=30,t=D(),H=habits(),days=[...Array(N)].map((_,i)=>addD(t,i-N+1)),op=S.hopen||{};
+function hToday(t){let n=0,k=0;habits().forEach(h=>{const x=hDay(h,t);if(x.p){n++;if(x.v==='f')k++}});return n?k+' of '+n+' done today':'Nothing planned'}
+let LASTP='',HB='plan';
+function vHabits(){const N=14,t=D(),H=habits(),days=[...Array(N)].map((_,i)=>addD(t,i-N+1)),op=S.hopen||{};
  const cell=(h,x,sub)=>{const hh=sub?12:18,b=`height:${hh}px;border-radius:3px;position:relative;`;if(x.out)return`<td style="${b}background:transparent"></td>`;
   if(!x.p)return`<td style="${b}background:${h.c}22"><i style="position:absolute;left:50%;top:50%;width:5px;height:1.5px;margin:-.75px 0 0 -2.5px;background:${h.c};opacity:.7"></i></td>`;
   if(x.v==='f')return`<td style="${b}background:${h.c}"></td>`;
@@ -649,7 +651,7 @@ function vHabits(){const N=30,t=D(),H=habits(),days=[...Array(N)].map((_,i)=>add
  const lg=(st,l)=>`<span style="display:inline-flex;align-items:center;gap:4px"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;${st}"></i>${l}</span>`;
  const stats=H.map(h=>{const xs=days.map(d=>hDay(h,d)).filter((x,i)=>x.p&&!(days[i]===t&&x.v!=='f')),pc=xs.length?Math.round(xs.filter(x=>x.v==='f').length/xs.length*100):0;
   return`<div class=row style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--hl)"><span style="display:flex;align-items:center;gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${h.c};display:block;flex:none"></i>${esc(h.sn)}</span><small style="margin:0;font-family:var(--mono);font-size:11px;white-space:nowrap">now ${hStreak(h)} d · best ${hBest(h)} d · ${pc}%</small></div>`}).join('');
- return`<a href="#/plan">‹ Calendar</a><h1>Habits</h1><small>Last ${N} days. One miss is fine. Two planned days in a row is the one to avoid.</small>
+ return`<a href="#/${HB}">‹ ${HB==='more'?'More':'Calendar'}</a><h1>Habits</h1><small>Last ${N} days. One miss is fine. Two planned days in a row is the one to avoid.</small>
  <div class=card style="padding:8px;overflow:hidden"><table style="border-collapse:separate;border-spacing:1.5px;width:100%;table-layout:fixed"><colgroup><col style="width:96px">${'<col>'.repeat(N)}<col style="width:22px"></colgroup>
  <tr><th></th>${days.map((d,i)=>`<th style="font:400 9px var(--mono);color:${d===t?'var(--g)':'var(--m)'};text-align:left;white-space:nowrap">${(N-1-i)%7===0?+d.slice(8):''}</th>`).join('')}<th style="font:400 9px var(--mono);color:var(--m);text-align:right">${ic('flame',11)}</th></tr>${rows}</table>
  <div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:11px;color:var(--m)">${lg('background:var(--ok)','Done')}${lg('background:#16a34a55','Part done')}${lg('background:#16a34a22','Not planned, fine')}${lg('background:var(--c2)','Missed')}${lg('box-shadow:inset 0 0 0 1.5px var(--r)','2 in a row')}${lg('box-shadow:inset 0 0 0 1.5px #e8a33d','Still to do')}</div></div>
@@ -1000,7 +1002,7 @@ function vMore(){const L=(r,i,t)=>`<a class=lr href="#/${r}"><span class=li>${ic
  +T('train','dumbbell','Train',did?'Done today':tn&&tn!=='Rest'?esc(tn):'Rest day',8)
  +T('fuel','heart','Health',Math.round(dk(t).k).toLocaleString('en-GB')+' kcal',130)
  +T('body','scale','Body',bl?bl.v+' kg':'No weigh-in',165)
- +T('meaning','leaf','Reflect',refl?'Done today':'Not yet',170)
+ +T('habits','flame','Habits',hToday(t),25)+T('meaning','leaf','Reflect',refl?'Done today':'Not yet',170)
  +T('week','chart','Weeks',sm.met+' of '+sm.n+' targets',190)+T('todo','check','To-dos',S.todo.filter(x=>x.due===t&&!x.done).length+' open today',0)+T('money','wallet','Budget',eur(monthStats().sp||0)+' this month',48)+T('skill','headphones','Audio','Podcasts',290)+T('breathe','wind','Breathe',(S.med[t]||0)+' min today',215)
  +`</div><h3>Set up</h3>`+L('rtn','repeat','Routines')+L('types','layers','Event types')+L('links','calendar','Google Calendar sync')+L('set','sliders','Settings')
  +`<div class=row style="margin-top:8px"><span style="flex:1">Version<small style="font-family:var(--mono)">${BUILD}${NATIVE?' · iPhone build '+(NB()||'12 or older'):''}</small></span><button class=btn data-a=refresh>${ic('refresh')} Update app</button></div><small>Your data stays on the phone when you update</small>`}
@@ -1520,6 +1522,7 @@ const SUB=['body','focus','types','flows','rtn','guide','train','fuel','money','
 function scrollPlan(){const g=$('.grid');if(!g)return;const n=new Date(),m=sel===D()?n.getHours()*60+n.getMinutes():420;const hh=($('.stick')||{}).offsetHeight||0;scrollTo(0,g.offsetTop-hh+Math.max(0,m-360-60)*Zv())}
 function go(){const[p,...a]=(location.hash.slice(2)||'plan').split('/'),v=$('#v'),st=scrollY,lock=!!S.foc&&(S.foc.ph==='f'||S.foc.ph==='o')&&!finBreak(S.foc);if(lock&&p!=='focus'){location.replace('#/focus');return}document.body.classList.toggle('foc',lock);CTA='';document.documentElement.style.setProperty('--z',Zv());
  if(p==='r'&&S.ctx){S.ctx=null;save()}
+ if(p==='habits'&&LASTP!=='habits')HB=LASTP==='more'?'more':'plan';LASTP=p;
  try{v.innerHTML=(SUB.includes(p)&&!lock?'<a href="#/more">‹ More</a>':'')+(V[p]||vPlan)(...a.map(decodeURIComponent))}catch(e){v.innerHTML=`<h1>Error</h1><p>${esc(e.message)}</p><a href="#/set">Open Settings to fix a config</a>`}
  scrollTo(0,st);$('#ctaw').innerHTML=CTA;if(ANIM){const g=$('.grid');if(g)g.classList.add(ANIM);ANIM=''}
  const nav=['plan','today','b','r','run','day'].includes(p)?'plan':'more';
