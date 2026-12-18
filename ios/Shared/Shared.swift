@@ -29,6 +29,19 @@ struct CalEvent: Codable, Hashable {
     var h: Double
     var l: Bool
     var r: String
+    var a: Bool? = nil   // all-day item (Google all-day event or a to-do without a time)
+    var allDay: Bool { a ?? false }
+}
+
+/// Order for the widgets: an event happening now or starting within the hour comes first,
+/// then today's all-day items, then the rest by start time.
+func widgetOrder(_ evs: [CalEvent], at now: Date) -> [CalEvent] {
+    let live = evs.filter { $0.e > now }
+    let soon = now.addingTimeInterval(3600)
+    let hot = live.filter { !$0.allDay && $0.s <= soon }
+    let day = live.filter { $0.allDay && $0.s <= now }
+    let rest = live.filter { !hot.contains($0) && !day.contains($0) }
+    return hot.sorted { $0.s < $1.s } + day + rest.sorted { $0.s < $1.s }
 }
 
 /// A daily target that is not done yet, most at risk first. p = progress 0...1.

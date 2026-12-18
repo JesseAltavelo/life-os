@@ -253,16 +253,18 @@ struct CalProvider: TimelineProvider {
         return [CalEvent(t: "Gym: Push", s: n.addingTimeInterval(3600), e: n.addingTimeInterval(10800), h: 8, l: true, r: "plan"),
                 CalEvent(t: "Dinner", s: n.addingTimeInterval(11000), e: n.addingTimeInterval(14000), h: 130, l: true, r: "plan")]
     }
-    func upcoming(_ at: Date) -> [CalEvent] { (TodaySummary.load()?.events ?? []).filter { $0.e > at } }
+    func upcoming(_ at: Date) -> [CalEvent] { widgetOrder(TodaySummary.load()?.events ?? [], at: at) }
     func placeholder(in context: Context) -> CalEntry { CalEntry(date: .now, events: Self.sample) }
     func getSnapshot(in context: Context, completion: @escaping (CalEntry) -> Void) {
         let u = upcoming(.now); completion(CalEntry(date: .now, events: u.isEmpty ? Self.sample : u))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<CalEntry>) -> Void) {
         let all = TodaySummary.load()?.events ?? []
-        var dates: [Date] = [.now] + all.map(\.e).filter { $0 > .now }.prefix(10)
+        // New entry when an event ends, and one hour before a timed event starts (it then moves to the top).
+        let marks = all.map(\.e) + all.filter { !$0.allDay }.map { $0.s.addingTimeInterval(-3600) }
+        var dates: [Date] = [.now] + marks.filter { $0 > .now }.sorted().prefix(20)
         dates = Array(Set(dates)).sorted()
-        let entries = dates.map { d in CalEntry(date: d, events: all.filter { $0.e > d }) }
+        let entries = dates.map { d in CalEntry(date: d, events: widgetOrder(all, at: d)) }
         completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(3600))))
     }
 }
@@ -273,6 +275,7 @@ private func evURL(_ e: CalEvent) -> URL {
 }
 private func hue(_ e: CalEvent) -> Color { Color(hue: e.h / 360, saturation: 0.6, brightness: 0.85) }
 private func tm(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
+private func when(_ e: CalEvent) -> String { e.allDay ? "All day" : "\(tm(e.s)) – \(tm(e.e))" }
 
 struct CalRow: View {
     let e: CalEvent
@@ -282,7 +285,7 @@ struct CalRow: View {
                 RoundedRectangle(cornerRadius: 2).fill(hue(e)).frame(width: 4)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(e.t).font(.caption.weight(.semibold)).lineLimit(1)
-                    Text("\(tm(e.s)) – \(tm(e.e))").font(.caption2).foregroundStyle(.secondary)
+                    Text(when(e)).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 if e.l { Image(systemName: "link").font(.caption2).foregroundStyle(.secondary) }
@@ -303,8 +306,8 @@ struct CalView: View {
             if let e = evs.first {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(e.t).font(.headline).lineLimit(1)
-                    Text("\(tm(e.s)) – \(tm(e.e))").font(.caption)
-                    if evs.count > 1 { Text("Then \(evs[1].t)").font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(when(e)).font(.caption)
+                    if evs.count > 1 { Text(evs[1].allDay ? "All day: \(evs[1].t)" : "\(tm(evs[1].s)) \(evs[1].t)").font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
                 }
             } else { Text("No more events today") }
         case .systemSmall:
@@ -317,7 +320,7 @@ struct CalView: View {
                             RoundedRectangle(cornerRadius: 1.5).fill(hue(e)).frame(width: 3)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(e.t).font(.system(size: 11, weight: .semibold)).lineLimit(1)
-                                Text(tm(e.s)).font(.system(size: 10)).foregroundStyle(.secondary)
+                                Text(e.allDay ? "All day" : tm(e.s)).font(.system(size: 10)).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                         }

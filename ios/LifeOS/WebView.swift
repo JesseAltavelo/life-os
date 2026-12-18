@@ -153,7 +153,7 @@ struct WebView: UIViewRepresentable {
                         guard s > 0, e > 0 else { return nil }
                         return CalEvent(t: t, s: Date(timeIntervalSince1970: s / 1000), e: Date(timeIntervalSince1970: e / 1000),
                                         h: x["h"] == nil ? 215 : num(x["h"]), l: (x["l"] as? NSNumber)?.boolValue ?? false,
-                                        r: (x["r"] as? String) ?? "plan")
+                                        r: (x["r"] as? String) ?? "plan", a: (x["a"] as? NSNumber)?.boolValue ?? false)
                     }
                     TodaySummary(focusMin: n("fm"), focusGoal: n("fg"), steps: n("st"), stepsT: n("stT"),
                                  water: n("w"), waterT: n("wT"), kcal: n("k"), kcalT: n("kT"),
