@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1797802119';
+const BUILD='1797804291';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -319,6 +319,24 @@ Child's pose, reach to each side|90`};
   // Calendar events "Gym: ..." open the matching workout.
   s.bind=s.bind||{};s.bname=s.bname||{};['gym: pull','gym: push','gym: legs'].forEach(k=>{delete s.bind[k];delete s.bname[k]});
   [['Gym: Upper','Upper'],['Gym: Lower','Lower'],['Gym: Shoulders Arms','Shoulders + Arms'],['Gym: Shoulders + Arms','Shoulders + Arms'],['Gym: Chest Back','Chest + Back'],['Gym: Chest + Back','Chest + Back']].forEach(([t,n])=>{const k=t.toLowerCase();s.bind[k]='tr/'+n;s.bname[k]=t})}
+ if(s.cfg&&!s.cfg.gym5){const c=s.cfg;c.gym5=1;
+  // Jesse's own split (20 Dec 2026). Old logged lifts get the new names, so records and "last time" carry over.
+  const NEW={'Upper':[['Incline Dumbbell Press',3,'6-8',180,'30°'],['Neutral-Grip Lat Pulldown',3,'8-10',150,'Shoulder-width grip'],['Chest-Supported Row',3,'8-10',150,''],['Seated Dumbbell Lateral Raise',3,'12-15',90,'Updated from 8-10 to fit lateral raise mechanics'],['Single-Arm Dumbbell Preacher Curl',2,'10-12',90,''],['Cable Rope Triceps Pushdown',2,'10-12',90,'']],
+   'Lower':[['Seated Leg Extension',4,'10-12',120,'Primary quad builder. 0 RIR on the final 2 sets'],['Seated Leg Curl',4,'10-12',120,'Lengthened hamstring builder. 0 RIR on the final 2 sets'],['Machine Hip Adduction',3,'10-12',90,'Inner thigh and adductor magnus for thigh thickness'],['Machine Glute Kickback or Hip Abduction',3,'12-15',90,'Replaces the glute stimulus lost from removing squats and RDLs'],['Standing or Seated Calf Raise',3,'10-12',90,'2-second pause in the bottom stretch']],
+   'Shoulders + Arms':[['Cable Lateral Raise',3,'12-15',90,'Wrist-height pulley'],['Seated Dumbbell Overhead Shoulder Press',3,'8-10',150,''],['Overhead Cable Triceps Extension',3,'10-12',90,''],['Bayesian Cable Curl',3,'10-12',90,''],['Cable Rope Triceps Pushdown',2,'10-12',90,''],['Cable Rope Hammer Curl',2,'10-12',90,'']],
+   'Chest + Back':[['Incline Dumbbell Press',3,'8-10',180,'30°. Slightly higher reps than Day 1 for hypertrophy variety'],['Neutral-Grip Lat Pulldown',3,'8-10',150,'Shoulder-width grip'],['Seated Cable Fly or Pec Deck',3,'10-15',120,''],['Chest-Supported Row',3,'8-10',150,''],['Reverse Pec Deck Fly',3,'12-15',90,'Rear delts and upper-back thickness']]};
+  const MAP=[[/rear.?delt|reverse.*(fly|flye|pec)/i,'Reverse Pec Deck Fly'],[/incline/i,/(press|bench)/i,'Incline Dumbbell Press'],[/pull-?down/i,/^(?!.*(straight|tricep))/i,'Neutral-Grip Lat Pulldown'],[/chest.?supported|incline.*row/i,'Chest-Supported Row'],
+   [/lateral|side raise/i,/cable/i,'Cable Lateral Raise'],[/lateral|side raise/i,'Seated Dumbbell Lateral Raise'],[/preacher/i,'Single-Arm Dumbbell Preacher Curl'],[/bayesian/i,'Bayesian Cable Curl'],[/hammer/i,'Cable Rope Hammer Curl'],
+   [/push-?down/i,'Cable Rope Triceps Pushdown'],[/(overhead|rope).*(tricep|extension)|tricep.*overhead/i,/^(?!.*push-?down)/i,'Overhead Cable Triceps Extension'],[/shoulder press|overhead press|\bohp\b|military|arnold/i,'Seated Dumbbell Overhead Shoulder Press'],
+   [/leg extension/i,'Seated Leg Extension'],[/leg curl|hamstring curl/i,'Seated Leg Curl'],[/adduct/i,'Machine Hip Adduction'],[/abduct|glute kickback/i,'Machine Glute Kickback or Hip Abduction'],[/calf/i,'Standing or Seated Calf Raise'],[/\bfly|flye|pec deck|crossover/i,'Seated Cable Fly or Pec Deck']];
+  const to=n=>{const r=MAP.find(m=>m.slice(0,-1).every(x=>x.test(String(n))));return r?r[r.length-1]:''};
+  const lc=n=>String(n||'').trim().toLowerCase(),xn=s.xnote=s.xnote||{},extra={};
+  (c.tpl||'').split('\n').forEach(l=>{const q=l.split('|');if(l.trim()&&l.trim()[0]!=='#'&&l[0]!=='!'&&q.length>4){const k=lc(to(q[0])||q[0]);if(!extra[k])extra[k]=q.slice(4)}});
+  (s.log||[]).forEach(L=>(L.ex||[]).forEach(e=>{const t=to(e.n);if(t&&t!==e.n){if(xn[lc(e.n)]&&!xn[lc(t)])xn[lc(t)]=xn[lc(e.n)];e.n=t}}));
+  if(s.active)(s.active.ex||[]).forEach(e=>{const t=to(e.n);if(t)e.n=t});
+  Object.keys(xn).forEach(k=>{const t=to(k);if(t&&xn[k]&&!xn[lc(t)])xn[lc(t)]=xn[k]});
+  const keep=[];let cur=null;(c.tpl||'').split('\n').forEach(l=>{if(l.trim()[0]==='#'){cur={n:l.trim().slice(1).trim(),L:[]};keep.push(cur)}else if(cur&&l.trim())cur.L.push(l)});
+  c.tpl=[...Object.entries(NEW).map(([n,a])=>'# '+n+'\n'+a.map(([x,st,r,rs,nt])=>{if(nt&&!xn[lc(x)])xn[lc(x)]=nt;const e=extra[lc(x)];return[x,st,r,rs,...(e||[])].join('|')}).join('\n')),...keep.filter(b=>!NEW[b.n]).map(b=>'# '+b.n+'\n'+b.L.join('\n'))].join('\n')}
  if(s.cfg){if(s.cfg.ringM==null)s.cfg.ringM=500;if(s.cfg.ringE==null)s.cfg.ringE=30;if(s.cfg.ringS==null)s.cfg.ringS=12}
  s.v=VER;return s}
 let S;try{S=load(JSON.parse(localStorage.lifeos1))}catch(e){S=load()}
@@ -358,7 +376,8 @@ const rdoneFull=(ds,id)=>{const r=routines().find(x=>x.id===id);return r&&!isSho
 const rdone=(ds,id)=>{const r=routines().find(x=>x.id===id);if(!r||!r.days.includes(dow(ds)))return 0;const st=stepsOf(r,ds);return st.length&&st.every(s=>isDone(ds,r,s))?1:0};
 
 /* workouts: previous sets only from the SAME template (Upper never mixes with Push) */
-const prevOf=(n,tpl)=>{for(let i=S.log.length-1;i>=0;i--){const l=S.log[i];if(l.tpl!==tpl)continue;const e=l.ex.find(x=>x.n===n);if(e&&e.s.length)return e.s}return null};
+// Last time: the same lift in the same workout, else the same lift in any workout.
+const prevOf=(n,tpl)=>{let any=null;for(let i=S.log.length-1;i>=0;i--){const l=S.log[i],e=l.ex.find(x=>x.n===n);if(!e||!e.s.length)continue;if(l.tpl===tpl)return e.s;if(!any)any=e.s}return any};
 const topOf=r=>+String(r).split('-').pop()||0;
 
 function cnt(src,ws,lab,mv){const ds=wdays(ws);

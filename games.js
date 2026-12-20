@@ -25,13 +25,15 @@ const GY_RC=[['#c0cbdc','#c0cbdc','#8b9bb4'],['#2ce8f5','#0099db','#124e89'],['#
 // Types: d = kg per dumbbell, b = kg barbell or machine total, r = bodyweight reps, w = bodyweight plus added kg against the machine standard.
 // Other bodyweights scale linearly. An RDL counts as barbell unless the name says dumbbell or DB.
 const GY_STD=[
- [/rear.?delt|reverse fl/i,'d',[3,9,17,29,42],'rdelt traps','Dumbbell reverse fly'],
+ [/rear.?delt|reverse (fl|pec)/i,'d',[3,9,17,29,42],'rdelt traps','Dumbbell reverse fly'],
  [/face ?pull/i,'b',[15,29,47,69,95],'rdelt traps','Face pull'],
  [/(db|dumbbell|seated).*(shoulder|overhead) press|(shoulder|overhead) press.*(db|dumbbell)|arnold/i,'d',[15,22,31,42,54],'shoulders triceps','Dumbbell shoulder press'],
  [/overhead press|\bohp\b|military|shoulder press/i,'b',[33,46,62,81,101],'shoulders triceps','Shoulder press'],
  [/chest.?supported|incline.*row|row.*incline/i,'d',[14,24,37,53,71],'lats traps rdelt biceps','Chest-supported dumbbell row'],
  [/chest press|machine press/i,'b',[39,61,89,123,160],'chest shoulders triceps','Chest press'],
+ [/push-?down/i,'b',[22,36,56,80,107],'triceps','Tricep pushdown'],
  [/(overhead|rope).*(tricep|extension)|tricep.*(overhead|rope)/i,'b',[14,26,43,64,87],'triceps','Cable overhead tricep extension'],
+ [/adduct|abduct|glute kickback/i,null,null,'glutes',''],
  [/incline/i,'d',[22,29,39,50,62],'chest shoulders triceps','Incline dumbbell bench press'],
  [/(db|dumbbell).*(press|bench)|(flat|chest).*(db|dumbbell)/i,'d',[19,28,40,53,68],'chest shoulders triceps','Dumbbell bench press'],
  [/bench/i,'b',[56,75,98,124,151],'chest shoulders triceps','Bench press'],
@@ -40,7 +42,6 @@ const GY_STD=[
  [/seated leg curl/i,'b',[39,58,83,112,144],'hams','Seated leg curl'],
  [/leg curl|hamstring curl/i,'b',[30,46,66,90,116],'hams','Lying leg curl'],
  [/curl/i,'d',[8,14,22,32,42],'biceps forearms','Dumbbell curl'],
- [/push-?down/i,'b',[22,36,56,80,107],'triceps','Tricep pushdown'],
  [/tricep|skull|kickback/i,'d',[6,12,22,33,47],'triceps','Dumbbell tricep extension'],
  [/pull-?ups?|chin-?ups?/i,'r',[1,7,13,21,28],'lats biceps','Pull-ups'],
  [/pull-?down/i,'b',[47,64,85,108,133],'lats biceps','Lat pulldown'],
@@ -74,7 +75,7 @@ let GY_TM=null,GY_TMK='';
 // Template muscle field: main muscles, then "/", then helpers. Example: "quads glutes / lowback". Without "/" only the first is main.
 function gyTagMap(){const k=(S.cfg&&S.cfg.tpl)||'';if(GY_TM&&GY_TMK===k)return GY_TM;const o={};Object.values(tpls()).forEach(a=>a.forEach(e=>{if(e.m){const[mp,hp]=e.m.includes('/')?e.m.split('/'):[e.m.split(/[ ,]+/).filter(Boolean)[0]||'',e.m.split(/[ ,]+/).filter(Boolean).slice(1).join(' ')];const mn=mp.split(/[ ,]+/).filter(x=>GY_MN[x]),hl=(hp||'').split(/[ ,]+/).filter(x=>GY_MN[x]&&!mn.includes(x));if(mn.length||hl.length)o[e.n.toLowerCase()]={m:mn.concat(hl),n:Math.max(1,mn.length)}}}));GY_TM=o;GY_TMK=k;return o}
 // Movement family: links the same movement under different names.
-const GY_FAM=[['calf',/calf/i],['legraise',/leg raise|knee raise|toes to bar/i],['pulldown',/pull-?down/i],['pullup',/pull-?ups?|chin-?ups?/i],['row',/row/i],['facepull',/face ?pull/i],['rear',/rear.?delt|reverse fl/i],['lateral',/lateral|side raise/i],['shoulderpress',/shoulder press|overhead press|ohp|military|arnold/i],['incline',/incline.*(press|bench)/i],['chestpress',/bench|chest press|db press|dumbbell press|machine press|floor press/i],['hammer',/hammer/i],['legcurl',/leg curl|hamstring curl/i],['curl',/curl/i],['triceps',/tricep|push-?down|skull|kickback/i],['legpress',/leg press/i],['legext',/leg extension/i],['rdl',/romanian|\brdl\b|stiff/i],['deadlift',/deadlift/i],['hipthrust',/hip thrust|glute bridge/i],['lunge',/lunge|split squat|bulgarian|step-?up/i],['squat',/squat/i],['shrug',/shrug/i],['dip',/\bdips?\b/i]];
+const GY_FAM=[['calf',/calf/i],['legraise',/leg raise|knee raise|toes to bar/i],['pulldown',/pull-?down/i],['pullup',/pull-?ups?|chin-?ups?/i],['row',/row/i],['facepull',/face ?pull/i],['rear',/rear.?delt|reverse (fl|pec)/i],['lateral',/lateral|side raise/i],['shoulderpress',/shoulder press|overhead press|ohp|military|arnold/i],['incline',/incline.*(press|bench)/i],['chestpress',/bench|chest press|db press|dumbbell press|machine press|floor press/i],['hammer',/hammer/i],['legcurl',/leg curl|hamstring curl/i],['curl',/curl/i],['hipmachine',/adduct|abduct|glute kickback/i],['triceps',/tricep|push-?down|skull|kickback/i],['legpress',/leg press/i],['legext',/leg extension/i],['rdl',/romanian|\brdl\b|stiff/i],['deadlift',/deadlift/i],['hipthrust',/hip thrust|glute bridge/i],['lunge',/lunge|split squat|bulgarian|step-?up/i],['squat',/squat/i],['shrug',/shrug/i],['dip',/\bdips?\b/i]];
 const gyFam=n=>{const f=GY_FAM.find(x=>x[1].test(String(n)));return f?f[0]:''};
 function gyStd(n){return GY_STD.find(x=>x[0].test(String(n)))||null}
 function gyMus(n){const t=gyTagMap()[String(n).toLowerCase()];if(t)return t.m;const s=gyStd(n);return s?s[3].split(' '):[]}
