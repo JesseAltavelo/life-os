@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1797804653';
+const BUILD='1797805115';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -347,6 +347,13 @@ Child's pose, reach to each side|90`};
    'Shoulders + Arms':{'cable lateral raise':'50x8, 80x3','seated dumbbell overhead shoulder press':'60x6, 85x2','overhead cable triceps extension':'50x8, 80x3','bayesian cable curl':'50x8, 80x3'},
    'Chest + Back':{'incline dumbbell press':'50x8, 75x4, 90x1','neutral-grip lat pulldown':'50x8, 80x3','seated cable fly or pec deck':'60x6','chest-supported row':'80x3','reverse pec deck fly':'50x8, 80x3'}};
   let cur='';c.tpl=(c.tpl||'').split('\n').map(l=>{const t=l.trim();if(t[0]==='#'){cur=t.slice(1).trim();return l}if(!t||t[0]==='!')return l;const q=l.split('|'),w=(WU[cur]||{})[q[0].trim().toLowerCase()];if(!w||(q[5]||'').trim())return l;while(q.length<6)q.push('');q[5]=w;return q.join('|')}).join('\n')}
+ if(s.cfg&&!s.cfg.gym7){const c=s.cfg;c.gym7=1;
+  // Fewer warm-ups: first lift per muscle, plus lifts that load elbows, shoulders or groin. Only warm-ups that gym6 set are changed.
+  const CH={'Upper':{'chest-supported row':['80x3',''],'seated dumbbell lateral raise':['50x8',''],'single-arm dumbbell preacher curl':['50x8, 80x3','50x8']},
+   'Lower':{'machine hip adduction':['50x8, 80x3','50x8'],'machine glute kickback or hip abduction':['50x8',''],'standing or seated calf raise':['50x8, 80x3','']},
+   'Shoulders + Arms':{'seated dumbbell overhead shoulder press':['60x6, 85x2','70x4'],'bayesian cable curl':['50x8, 80x3','']},
+   'Chest + Back':{'seated cable fly or pec deck':['60x6',''],'chest-supported row':['80x3',''],'reverse pec deck fly':['50x8, 80x3','']}};
+  let cur='';c.tpl=(c.tpl||'').split('\n').map(l=>{const t=l.trim();if(t[0]==='#'){cur=t.slice(1).trim();return l}if(!t||t[0]==='!')return l;const q=l.split('|'),x=(CH[cur]||{})[q[0].trim().toLowerCase()];if(!x||(q[5]||'').trim()!==x[0])return l;q[5]=x[1];while(q.length>4&&!q[q.length-1].trim())q.pop();return q.join('|')}).join('\n')}
  if(s.cfg){if(s.cfg.ringM==null)s.cfg.ringM=500;if(s.cfg.ringE==null)s.cfg.ringE=30;if(s.cfg.ringS==null)s.cfg.ringS=12}
  s.v=VER;return s}
 let S;try{S=load(JSON.parse(localStorage.lifeos1))}catch(e){S=load()}
