@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1797600732';
+const BUILD='1797802119';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -260,6 +260,65 @@ Wrist and forearm stretch|60`}
   // Cardio days (4x4, Zone 2, soccer) become rest days. Active minutes covers cardio now.
   c.themes=(c.themes||'').split('\n').map(l=>{const p=l.split('|');if(p.length>3&&/4x4|zone ?2|cardio|soccer|hard session|long easy/i.test(p[3]))p[3]='Rest';return p.join('|')}).join('\n');
   s.soc={}}
+ if(s.cfg&&!s.cfg.gym4){const c=s.cfg;c.gym4=1;
+  // New split (Dec 2026): Mon Upper, Tue Lower, Thu Shoulders + Arms, Fri Chest + Back. Other days rest.
+  const NEW={'Upper':`Incline dumbbell bench press|3|8-12|180
+Pull-up|3|6-10|180
+Dumbbell seated overhead press|3|8-12|180
+Chest-supported row|3|8-12|180
+Dumbbell lateral raise|3|12-15|120
+Face pull|3|12-15|120`,'Lower':`Leg press|4|8-12|180
+Romanian deadlift|4|8-10|180
+Bulgarian split squat|3|8-10|180
+Lying leg curl|3|10-12|120
+Standing calf raise|4|10-15|120
+Hanging leg raise|3|10-15|120`,'Shoulders + Arms':`Dumbbell seated overhead press|4|6-10|180
+Dumbbell lateral raise|4|12-15|120
+Reverse fly|3|12-15|120
+Dumbbell curl|3|8-12|120
+Overhead triceps extension|3|10-12|120
+Hammer curl|3|10-12|120
+Triceps pushdown|3|10-12|120`,'Chest + Back':`Dumbbell bench press|4|6-10|180
+Pull-up|4|6-10|180
+Incline dumbbell bench press|3|8-12|180
+Seated cable row|3|8-12|180
+Cable fly|3|12-15|120
+Lat pulldown|3|10-12|120`};
+  const OLD=['Push','Pull','Legs','Upper','Lower'],blk=[],extra={};let cur=null;
+  (c.tpl||'').split('\n').forEach(l=>{if(l.trim()[0]==='#'){cur={n:l.trim().slice(1).trim(),L:[]};blk.push(cur)}else if(cur&&l.trim())cur.L.push(l)});
+  // Keep muscle tags and warm-up sets you set for a lift with the same name.
+  blk.forEach(b=>b.L.forEach(l=>{const q=l.split('|');if(q.length>4&&l[0]!=='!')extra[q[0].trim().toLowerCase()]=q.slice(4).join('|')}));
+  const mk=(n,t)=>'# '+n+'\n'+t.split('\n').map(l=>{const x=extra[l.split('|')[0].toLowerCase()];return x?l+'|'+x:l}).join('\n');
+  c.tpl=[...Object.entries(NEW).map(([n,t])=>mk(n,t)),...blk.filter(b=>!OLD.includes(b.n)&&!NEW[b.n]).map(b=>'# '+b.n+'\n'+b.L.join('\n'))].join('\n');
+  const MOB={'Upper':`Doorway chest stretch, 30 s each side|60
+Wall slides|90
+Thread the needle, each side|90
+Lat stretch on a bench, each side|90
+Band shoulder dislocates|90
+Wrist and forearm stretch|60`,'Lower':`Couch stretch (quads), 45 s each side|90
+Deep squat hold|90
+90/90 hips, switch halfway|120
+Pigeon pose, 45 s each side|90
+Hamstring stretch, 30 s each side|60
+Calf wall stretch, 30 s each side|60
+Ankle rocks|60`,'Shoulders + Arms':`Wall slides|90
+Band shoulder dislocates|90
+Doorway chest stretch, 30 s each side|60
+Overhead triceps stretch, each side|60
+Wrist and forearm stretch|60
+Neck stretch, 30 s each side|60`,'Chest + Back':`Dead hang, relax|60
+Doorway chest stretch, 30 s each side|60
+Thoracic extension over a chair|90
+Lat stretch on a bench, each side|90
+Cat-cow|60
+Child's pose, reach to each side|90`};
+  const gone=['Mobility: Push','Mobility: Pull','Mobility: Legs',...Object.keys(MOB).map(n=>'Mobility: '+n)];
+  c.flows=(c.flows||'').split(/\n(?=# )/).filter(b=>!gone.includes(b.split('\n')[0].slice(1).trim())).join('\n').trim()+'\n'+Object.entries(MOB).map(([n,t])=>'# Mobility: '+n+'\n'+t).join('\n');
+  c.themes=(c.themes||'').split('\n').map(l=>{const p=l.split('|'),d=+p[0];if(d>=1&&d<=7&&p.length>3)p[3]=['','Upper','Lower','Rest','Shoulders + Arms','Chest + Back','Rest','Rest'][d];return p.join('|')}).join('\n');
+  c.wk=(c.wk||'').replace(/^Gym sessions\|[^|]*\|/m,'Gym sessions|4|');
+  // Calendar events "Gym: ..." open the matching workout.
+  s.bind=s.bind||{};s.bname=s.bname||{};['gym: pull','gym: push','gym: legs'].forEach(k=>{delete s.bind[k];delete s.bname[k]});
+  [['Gym: Upper','Upper'],['Gym: Lower','Lower'],['Gym: Shoulders Arms','Shoulders + Arms'],['Gym: Shoulders + Arms','Shoulders + Arms'],['Gym: Chest Back','Chest + Back'],['Gym: Chest + Back','Chest + Back']].forEach(([t,n])=>{const k=t.toLowerCase();s.bind[k]='tr/'+n;s.bname[k]=t})}
  if(s.cfg){if(s.cfg.ringM==null)s.cfg.ringM=500;if(s.cfg.ringE==null)s.cfg.ringE=30;if(s.cfg.ringS==null)s.cfg.ringS=12}
  s.v=VER;return s}
 let S;try{S=load(JSON.parse(localStorage.lifeos1))}catch(e){S=load()}
@@ -707,10 +766,10 @@ function vRoutine(id,ds){ds=ds||D();const r=routines().find(x=>x.id===id);if(!r)
 function vRun(){if(!R)return'<p>No timed workout running.</p><a href="#/plan">Back</a>';const s=R.steps,tot=s.reduce((a,x)=>a+x[1],0);
  return`<small>${R.fin?'Finished':'Step '+(R.i+1)+' of '+s.length} · ${Math.round(tot/60)} min</small><h1>${esc(R.name)}</h1>${MD[R.name]?`<small style="display:block;margin:-4px 0 8px">${esc(MD[R.name])}</small>`:''}`+s.map((x,k)=>k<R.i||R.fin?`<div class=row style="opacity:.45"><span style="color:var(--ok);display:flex">${ic('check',18)}</span><span style="flex:1;text-decoration:line-through">${esc(x[0])}</span><small style="width:auto">${fmt(x[1])}</small></div>`:k===R.i?`<div class=card style="border:2px solid var(--g);margin:8px 0"><b style="font-size:18px;font-weight:500">${esc(x[0])}</b>${exOf(x[0])?`<small style="display:block;margin:6px 0 0">${esc(exOf(x[0]))}</small>`:''}<div class=big id=big>${fmt(x[1])}</div><div style="display:flex;gap:8px"><button class=btn data-a=runback style="flex:1;justify-content:center;margin:0">Back</button><button class="btn pri" data-a=tskip style="flex:2;justify-content:center;margin:0">Next</button></div></div>`:`<div class=row><span style="width:18px"></span><span style="flex:1">${esc(x[0])}</span><small style="width:auto">${fmt(x[1])}</small></div>`).join('')+(R.fin?`<button class="btn pri" data-a=runend style="width:100%;justify-content:center;min-height:48px;margin-top:12px">${ic('check',18)} Done</button>`:`<button class=btn data-a=runstop style="margin-top:12px">Stop</button>`)}
 
-const MD={'Mobility: Lower':'Opens hips, hamstrings, calves and ankles after leg day. Helps squat depth and keeps knees and lower back happy.','Mobility: Upper':'Opens chest, shoulders and lats after pressing and pulling. Keeps your shoulders moving well overhead.','Mobility: Legs':'Opens hips, hamstrings, calves and ankles after leg day. Helps squat depth and keeps knees and lower back happy.','Mobility: Push':'Opens chest, front shoulders and upper back after pressing. Keeps your shoulders moving well overhead.','Mobility: Pull':'Stretches lats, chest and neck and loosens the upper back after pulling. Undoes the hunch from rows and pull-ups.'};
+const MD={'Mobility: Lower':'Opens hips, hamstrings, calves and ankles after leg day. Helps squat depth and keeps knees and lower back happy.','Mobility: Upper':'Opens chest, shoulders and lats after pressing and pulling. Keeps your shoulders moving well overhead.','Mobility: Legs':'Opens hips, hamstrings, calves and ankles after leg day. Helps squat depth and keeps knees and lower back happy.','Mobility: Push':'Opens chest, front shoulders and upper back after pressing. Keeps your shoulders moving well overhead.','Mobility: Pull':'Stretches lats, chest and neck and loosens the upper back after pulling. Undoes the hunch from rows and pull-ups.','Mobility: Shoulders + Arms':'Loosens shoulders, triceps, forearms and neck after pressing and arm work. Keeps your shoulders moving well overhead.','Mobility: Chest + Back':'Opens chest and lats and loosens the upper back after pressing and pulling. Undoes the hunch from rows and presses.'};
 const EX={'couch stretch':'Kneel with your back foot up against a wall or couch, front foot forward. Squeeze the glute of the back leg and lift your chest until the front of the thigh and hip stretch.','deep squat':'Feet a bit wider than shoulders, toes slightly out. Sink as low as you can, elbows pushing the knees out, chest up, heels down. Hold something for balance if needed.','90/90':'Sit with both knees bent at 90 degrees, one leg in front and one to the side. Sit tall, then lean gently over the front shin. Switch sides at the halfway mark.','pigeon':'From all fours slide one knee forward behind your wrist, the other leg straight behind you. Lower your hips and fold forward over the front shin.','hamstring':'Lie on your back and pull one straight leg toward you with a towel or both hands. Keep the other leg flat and the knee soft.','calf wall':'Hands on a wall, one foot back with the heel down and the leg straight. Lean forward until the calf stretches.','ankle rocks':'In a half-kneeling lunge keep the front heel down and drive the knee forward over your toes, then back. Slow, both sides.','doorway chest':'Forearm on a door frame, elbow at shoulder height. Step through gently until your chest and front shoulder open up.','wall slides':'Back, hips and head against a wall, arms in a goalpost shape. Slide your arms up and down without letting your lower back or wrists leave the wall.','thoracic extension':'Sit on a chair, hands behind your head, the backrest at mid-back. Lean back over it as you breathe out, and move the bend up and down your upper back.','thread the needle':'On all fours, reach one arm under your chest, palm up, and rest your shoulder and ear on the floor. Hold, then do the other side.','band shoulder':'Hold a band or towel wide in front of you. Keep your arms straight and slowly lift it overhead and behind you, then back. Go wider if it hurts.','overhead triceps':'Raise one arm, bend the elbow, hand down your back. Press the elbow back gently with the other hand.','wrist and forearm':'Arm out, palm up, fingers pointing down. Gently pull the fingers back with the other hand, then flip the palm down and pull the other way.',"child's pose with reach":'Kneel, sit back on your heels and stretch both arms forward on the floor. Breathe into your back and let your chest sink.',"child's pose, reach":'Child\'s pose, then walk both hands to the left and hold, then to the right. You should feel the side of your back and lats.','dead hang':'Hang from the pull-up bar with a loose, relaxed grip. Let your shoulders stretch and your spine lengthen.','cat-cow':'On all fours, arch your back and look up as you breathe in, then round it and tuck your chin as you breathe out. Move slowly.','lat stretch':'Kneel facing a bench, put one elbow on it and sink your hips back. Feel the stretch along the side of your back and armpit.','neck stretch':'Sit tall and tilt your ear toward your shoulder. A light hand on your head, the other arm relaxed down.'},
 exOf=n=>{const l=String(n).toLowerCase(),k=Object.keys(EX).find(x=>l.startsWith(x));return k?EX[k]:''};
-const wIcon=n=>/push/i.test(n)?'push':/pull/i.test(n)?'pull':/leg/i.test(n)?'leg':'dumbbell';
+const wIcon=n=>/push/i.test(n)?'push':/pull/i.test(n)?'pull':/leg|lower/i.test(n)?'leg':'dumbbell';
 function vTrain(){if(S.active)return vActive();const th=themeOf(D()),tp=tpls(),tn=th.train,last=S.log.filter(l=>l.tpl===tn).pop(),fl=flows(),mf=fl['Mobility: '+tn],wsn=weekStart(D()),so=(S.soc||{})[wsn]||0,fm=n=>Math.round(fl[n].reduce((a,x)=>a+x[1],0)/60);
  const box=(i,h)=>`<span style="display:flex;flex:none;width:36px;height:36px;border-radius:10px;align-items:center;justify-content:center;background:hsl(${h} 80% 94%);color:hsl(${h} 60% 42%)">${ic(i,18)}</span>`;
  const pill=(i,t)=>`<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--t2);background:var(--c2);border-radius:6px;padding:2px 7px;margin:3px 4px 0 0">${ic(i,12)}${t}</span>`,row=(a,n,i,h,sub,on)=>`<button data-a=${a} data-n="${esc(n)}" style="display:flex;width:100%;align-items:center;gap:12px;padding:10px 4px;background:none;border:0;border-bottom:1px solid var(--hl);font:inherit;color:var(--t);text-align:left;cursor:pointer">${box(i,h)}<span style="flex:1;min-width:0"><b style="font-weight:500;display:block">${esc(n||'Empty workout')}${on?' <span style="font-size:12px;font-weight:500;color:var(--g)">· planned today</span>':''}</b><span style="display:flex;flex-wrap:wrap">${sub}</span></span>${ic('play',16)}</button>`;
