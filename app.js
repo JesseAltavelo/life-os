@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1797804291';
+const BUILD='1797804653';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -337,6 +337,16 @@ Child's pose, reach to each side|90`};
   Object.keys(xn).forEach(k=>{const t=to(k);if(t&&xn[k]&&!xn[lc(t)])xn[lc(t)]=xn[k]});
   const keep=[];let cur=null;(c.tpl||'').split('\n').forEach(l=>{if(l.trim()[0]==='#'){cur={n:l.trim().slice(1).trim(),L:[]};keep.push(cur)}else if(cur&&l.trim())cur.L.push(l)});
   c.tpl=[...Object.entries(NEW).map(([n,a])=>'# '+n+'\n'+a.map(([x,st,r,rs,nt])=>{if(nt&&!xn[lc(x)])xn[lc(x)]=nt;const e=extra[lc(x)];return[x,st,r,rs,...(e||[])].join('|')}).join('\n')),...keep.filter(b=>!NEW[b.n]).map(b=>'# '+b.n+'\n'+b.L.join('\n'))].join('\n')}
+ if(s.cfg&&!s.cfg.gym6){const c=s.cfg;c.gym6=1;
+  // Older names of the same workouts, so "last time" finds them.
+  const TN=[[/^\s*upper(\s*body)?\s*$/i,'Upper'],[/^\s*lower(\s*body)?\s*$/i,'Lower'],[/^\s*shoulders?\s*(&|\+|and)?\s*arms?\s*$/i,'Shoulders + Arms'],[/^\s*chest\s*(&|\+|and)?\s*back\s*$/i,'Chest + Back']];
+  (s.log||[]).forEach(L=>{const m=TN.find(t=>t[0].test(L.tpl||''));if(m)L.tpl=m[1]});
+  // Warm-up sets: percent of last time's heaviest set x reps. First lift for a muscle ramps up; muscles that are already warm get one set or none.
+  const WU={'Upper':{'incline dumbbell press':'50x8, 75x4, 90x1','neutral-grip lat pulldown':'50x8, 80x3','chest-supported row':'80x3','seated dumbbell lateral raise':'50x8','single-arm dumbbell preacher curl':'50x8, 80x3'},
+   'Lower':{'seated leg extension':'40x10, 60x6, 80x3','seated leg curl':'50x8, 80x3','machine hip adduction':'50x8, 80x3','machine glute kickback or hip abduction':'50x8','standing or seated calf raise':'50x8, 80x3'},
+   'Shoulders + Arms':{'cable lateral raise':'50x8, 80x3','seated dumbbell overhead shoulder press':'60x6, 85x2','overhead cable triceps extension':'50x8, 80x3','bayesian cable curl':'50x8, 80x3'},
+   'Chest + Back':{'incline dumbbell press':'50x8, 75x4, 90x1','neutral-grip lat pulldown':'50x8, 80x3','seated cable fly or pec deck':'60x6','chest-supported row':'80x3','reverse pec deck fly':'50x8, 80x3'}};
+  let cur='';c.tpl=(c.tpl||'').split('\n').map(l=>{const t=l.trim();if(t[0]==='#'){cur=t.slice(1).trim();return l}if(!t||t[0]==='!')return l;const q=l.split('|'),w=(WU[cur]||{})[q[0].trim().toLowerCase()];if(!w||(q[5]||'').trim())return l;while(q.length<6)q.push('');q[5]=w;return q.join('|')}).join('\n')}
  if(s.cfg){if(s.cfg.ringM==null)s.cfg.ringM=500;if(s.cfg.ringE==null)s.cfg.ringE=30;if(s.cfg.ringS==null)s.cfg.ringS=12}
  s.v=VER;return s}
 let S;try{S=load(JSON.parse(localStorage.lifeos1))}catch(e){S=load()}
@@ -376,8 +386,8 @@ const rdoneFull=(ds,id)=>{const r=routines().find(x=>x.id===id);return r&&!isSho
 const rdone=(ds,id)=>{const r=routines().find(x=>x.id===id);if(!r||!r.days.includes(dow(ds)))return 0;const st=stepsOf(r,ds);return st.length&&st.every(s=>isDone(ds,r,s))?1:0};
 
 /* workouts: previous sets only from the SAME template (Upper never mixes with Push) */
-// Last time: the same lift in the same workout, else the same lift in any workout.
-const prevOf=(n,tpl)=>{let any=null;for(let i=S.log.length-1;i>=0;i--){const l=S.log[i],e=l.ex.find(x=>x.n===n);if(!e||!e.s.length)continue;if(l.tpl===tpl)return e.s;if(!any)any=e.s}return any};
+// Last time: the same lift in the same workout only. Fatigue differs with the place in the workout.
+const prevOf=(n,tpl)=>{for(let i=S.log.length-1;i>=0;i--){const l=S.log[i];if(l.tpl!==tpl)continue;const e=l.ex.find(x=>x.n===n);if(e&&e.s.length)return e.s}return null};
 const topOf=r=>+String(r).split('-').pop()||0;
 
 function cnt(src,ws,lab,mv){const ds=wdays(ws);
