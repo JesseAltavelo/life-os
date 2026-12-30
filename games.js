@@ -496,7 +496,7 @@ function gyAfterFinish(a,b4){const l=S.log[S.log.length-1];if(!l)return;GY_ST=nu
  const tr=[];for(let i=b4.tro;i<st.tro;i++)tr.push(i);S.gwin={co:l.co,v,n,prs,ups,lv,drop,dup,tr,at:Date.now()};chime([523,659,784,1047])}
 function gyPRcheck(n,w,r){const a=S.active;if(!a)return;a.prt=a.prt||{};const st=gyStats(),x=st.ex[n],sd=gyStd(n),v=gyE1(sd,w,r,st.bw);if(!x||!x.b||!(v>x.b*1.0001))return;
  const lv0=x.sd?x.lv.l:0,lv1=x.sd?gyLevel(v,gyThr(x.sd,st.bw)).l:0,key=n+'|'+lv1;if(a.prt[key])return;a.prt[key]=1;
- gyToast('New record · '+n+' '+(num(w)?num(w)+' kg × ':'')+r,true);if(lv1>lv0)setTimeout(()=>gyToast(GY_MN[gyMus(n)[0]]+' level '+lv0+' → '+lv1,true),350);chime([659,784,1047,1319]);try{confetti(true)}catch(e){}}
+ gyToast('New record · '+n+' '+(num(w)?num(w)+' kg × ':'')+r,true);chime([659,784,1047,1319]);try{confetti(true)}catch(e){}}
 // Called right after a set is ticked: did you rest the full rest time of the set before? That decides the 10 coins.
 function gySetCoin(a,st){const all=[];(a.ex||[]).forEach(e=>(e.s||[]).forEach(s2=>{if(s2.d&&s2.t&&s2!==st)all.push({t:s2.t,rest:+e.rest||90})}));const prev=all.filter(q=>q.t<=st.t).sort((p,q)=>q.t-p.t)[0];
  if(!prev||(st.t-prev.t)/1e3>=prev.rest-3)gyToast('+10 coins',true);else{const left=Math.ceil(prev.rest-(st.t-prev.t)/1e3);gyToast('Rest not done ('+left+' s left) · no coins for this set',false)}}
