@@ -1,5 +1,5 @@
 'use strict';
-const BUILD='1798654712';
+const BUILD='1798658498';
 const $=s=>document.querySelector(s);
 const D=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const dow=s=>new Date(s+'T12:00').getDay()||7;
@@ -354,6 +354,28 @@ Child's pose, reach to each side|90`};
    'Shoulders + Arms':{'seated dumbbell overhead shoulder press':['60x6, 85x2','70x4'],'bayesian cable curl':['50x8, 80x3','']},
    'Chest + Back':{'seated cable fly or pec deck':['60x6',''],'chest-supported row':['80x3',''],'reverse pec deck fly':['50x8, 80x3','']}};
   let cur='';c.tpl=(c.tpl||'').split('\n').map(l=>{const t=l.trim();if(t[0]==='#'){cur=t.slice(1).trim();return l}if(!t||t[0]==='!')return l;const q=l.split('|'),x=(CH[cur]||{})[q[0].trim().toLowerCase()];if(!x||(q[5]||'').trim()!==x[0])return l;q[5]=x[1];while(q.length>4&&!q[q.length-1].trim())q.pop();return q.join('|')}).join('\n')}
+ if(s.cfg&&!s.cfg.gym8){const c=s.cfg;c.gym8=1;
+  // Jesse's split of 30 Dec 2026: Upper Mon+Thu, Lower Tue+Fri, active rest Wed+Sat, football Sunday. His names; old logs renamed so records carry over.
+  const NEW={'Upper':{mob:['General prep: 10 band pull-aparts','10 arm circles','10 scapular push-ups'],ex:[['Incline Dumbbell Press',4,'6-10',180,'50x8, 75x4, 90x1','30°. Rest 90 s after the warm-ups'],['Machine Cable Row',4,'6-10',150,'50x8, 80x3','Rest 60 s after the warm-ups'],['Neutral-Grip Lat Pulldowns',3,'8-12',120,'',''],['Dumbbell Lateral Raises',4,'12-15',90,'',''],['Light Rope Face Pulls',3,'12-15',90,'','Pull toward the forehead, 1 s external-rotation pause'],['Overhead Cable Triceps Extensions',3,'10-15',90,'50x12-15','Feeder set at about 50%, then rest 60 s'],['Single-Arm Dumbbell Preacher Curls',3,'10-15',60,'50x10-12','Left arm straight into right arm, then rest 60 s. Feeder set at about 50% each arm, rest 60 s']]},
+   'Lower':{mob:[],ex:[['Leg Extensions',4,'8-12',120,'50x10, 80x4','Rest 90 s after the warm-ups'],['Seated Leg Curls',4,'8-12',120,'50x10, 80x4','Rest 90 s after the warm-ups'],['Hip Adduction Machine',3,'10-15',90,'','Push the legs inward: inner thighs'],['Hip Abduction Machine',3,'10-15',90,'','Push the legs outward: outer glutes'],['Standing Calf Raises',4,'8-12',90,'50x12','Straight knee, 2 s pause at the bottom. Feeder set at about 50%, rest 60 s'],['Bodyweight 45-Degree Back Extensions',2,'12-15',60,'','Slow and controlled'],['Hanging Leg Raises',3,'10-15',90,'','Curl the pelvis up at the top']]}};
+  const REN={'neutral-grip lat pulldown':'Neutral-Grip Lat Pulldowns','seated dumbbell lateral raise':'Dumbbell Lateral Raises','overhead cable triceps extension':'Overhead Cable Triceps Extensions','single-arm dumbbell preacher curl':'Single-Arm Dumbbell Preacher Curls','seated leg extension':'Leg Extensions','seated leg curl':'Seated Leg Curls','machine hip adduction':'Hip Adduction Machine','machine glute kickback or hip abduction':'Hip Abduction Machine','standing or seated calf raise':'Standing Calf Raises'};
+  const lc=n=>String(n||'').trim().toLowerCase(),xn=s.xnote=s.xnote||{},mus={};
+  (c.tpl||'').split('\n').forEach(l=>{const q=l.split('|'),t=l.trim();if(t&&t[0]!=='#'&&t[0]!=='!'&&(q[4]||'').trim()){const k=lc(REN[lc(q[0])]||q[0]);if(!mus[k])mus[k]=q[4].trim()}});
+  (s.log||[]).forEach(L=>(L.ex||[]).forEach(e=>{const t=REN[lc(e.n)];if(t)e.n=t}));
+  if(s.active)(s.active.ex||[]).forEach(e=>{const t=REN[lc(e.n)];if(t)e.n=t});
+  Object.keys(REN).forEach(k=>{const t=lc(REN[k]);if(xn[k]&&!xn[t])xn[t]=xn[k]});
+  Object.values(NEW).forEach(w=>w.ex.forEach(([n,,,,,nt])=>{if(!nt)return;xn[lc(n)]=nt}));
+  c.tpl=Object.entries(NEW).map(([n,w])=>['# '+n,...w.mob.map(m=>'!'+m),...w.ex.map(([x,st,r,rs,wu])=>{const q=[x,st,r,rs,mus[lc(x)]||'',wu];while(q.length>4&&!String(q[q.length-1]).trim())q.pop();return q.join('|')})].join('\n')).join('\n');
+  // Active rest days as timed workouts (seconds per step).
+  const rep=(n,a)=>Array.from({length:n},()=>a).flat();
+  const WED=['Zone 2 bike, 120-140 bpm, nasal breathing|1800',...rep(10,['Sprint, hard|30','Easy spin|30']),...rep(3,['90/90 hip switches, left|45','Rest|15','90/90 hip switches, right|45','Rest|15',"World's greatest stretch, left|45",'Rest|15',"World's greatest stretch, right|45",'Rest|15','Shoulder dislocates, band or PVC|45','Rest|15','Knee-to-wall ankle rocks, left|45','Rest|15','Knee-to-wall ankle rocks, right|45','Rest|15'])];
+  const SAT=['Easy bike, Zone 1-2, 110-130 bpm|2100',...rep(2,['Couch stretch, left|60','Couch stretch, right|60','Rest|30']),...rep(2,['Cossack squats, 8 slow reps each side|60','Rest|45']),...rep(2,['Seated pike, hamstrings and calves|60','Rest|30']),...rep(2,["Butcher's block stretch, elbows on bench|60",'Rest|30']),...rep(2,['Doorway pec stretch, left|45','Doorway pec stretch, right|45','Rest|15']),'Box breathing 4-4-4-4, lying, legs up|240'];
+  const gone=['Mobility: Shoulders + Arms','Mobility: Chest + Back','Wednesday active rest','Saturday active rest'];
+  c.flows=(c.flows||'').split(/\n(?=# )/).filter(b=>!gone.includes(b.split('\n')[0].slice(1).trim())).join('\n').trim()+'\n# Wednesday active rest\n'+WED.join('\n')+'\n# Saturday active rest\n'+SAT.join('\n');
+  c.themes=(c.themes||'').split('\n').map(l=>{const p=l.split('|'),d=+p[0];if(d>=1&&d<=7&&p.length>3)p[3]=['','Upper','Lower','Wednesday active rest','Upper','Lower','Saturday active rest','Football match'][d];return p.join('|')}).join('\n');
+  c.wk=(c.wk||'').split('\n').map(l=>{const q=l.split('|'),src=(q[3]||'').trim();if(src==='lift')return'Gym sessions|4||lift';if(/soccer/.test(src))return'Football played|1||soccer';if(src==='flow:Long easy session (Zone 2)')return'Active rest sessions|2||flow:Wednesday active rest+flow:Saturday active rest';return l}).join('\n');
+  s.bind=s.bind||{};s.bname=s.bname||{};['gym: shoulders arms','gym: shoulders + arms','gym: chest back','gym: chest + back'].forEach(k=>{delete s.bind[k];delete s.bname[k]});
+  [['Gym: Upper','tr/Upper'],['Gym: Lower','tr/Lower'],['Wednesday active rest','f/Wednesday active rest'],['Saturday active rest','f/Saturday active rest'],['Football match','train']].forEach(([t,v])=>{const k=t.toLowerCase();s.bind[k]=v;s.bname[k]=t})}
  if(s.cfg){if(s.cfg.ringM==null)s.cfg.ringM=500;if(s.cfg.ringE==null)s.cfg.ringE=30;if(s.cfg.ringS==null)s.cfg.ringS=12}
  s.v=VER;return s}
 let S;try{S=load(JSON.parse(localStorage.lifeos1))}catch(e){S=load()}
@@ -366,7 +388,7 @@ const flows=()=>{const o={};let c;lines(S.cfg.flows).forEach(l=>{if(l[0]=='#'){c
 const parseQ=t=>(t||'').split(';').filter(Boolean).map(x=>{const m=x.match(/^(.*?)@(https?:.*)$/);return m?{t:m[1].trim(),u:m[2].trim()}:{t:x.trim(),u:''}});
 const themes=()=>Object.fromEntries(lines(S.cfg.themes).map(l=>{const[d,learn,audio,train,sp,q]=l.split('|').map(x=>x.trim());return[+d,{learn,audio,train,sp,q:parseQ(q)}]}));
 const themesText=T=>Object.entries(T).map(([d,v])=>[d,v.learn||'',v.audio||'',v.train||'',v.sp||'',(v.q||[]).map(i=>i.t.replace(/[;|@]/g,' ')+(i.u?'@'+i.u:'')).join(';')].join('|')).join('\n');
-const themeOf=ds=>{const t=themes()[dow(ds)]||{};return dow(ds)===7&&(S.soc||{})[weekStart(ds)]?{...t,train:'Soccer match'}:t};
+const themeOf=ds=>{const t=themes()[dow(ds)]||{};return dow(ds)===7&&(S.soc||{})[weekStart(ds)]?{...t,train:'Football match'}:t};
 const tpls=()=>{const o={};let c;lines(S.cfg.tpl).forEach(l=>{if(l[0]=='#'){c=l.slice(1).trim();o[c]=[];o[c].mob=[]}else if(c&&l[0]=='!'){const t=l.slice(1).trim();if(t)o[c].mob.push(t)}else if(c){const[n,s,r,rest,m,wu,wf]=l.split('|').map(x=>x.trim());o[c].push({n,s:+s||3,r:r||'8-12',rest:+rest||90,m:m||'',wu:wuParse(wu),wf:wf||''})}});return o};
 // Warm-up field: "50x8, 70x4, 85-90x1-2". 0 = empty bar or sled. Percent of last time's heaviest working set.
 function wuParse(t){return String(t||'').split(',').map(x=>x.trim().match(/^(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*%?\s*[x×]\s*(\d+(?:\s*-\s*\d+)?)$/i)).filter(Boolean).map(m=>({p:m[2]?(+m[1]+ +m[2])/2:+m[1],pl:m[2]?m[1]+'–'+m[2]+'%':(+m[1]?m[1]+'%':'empty'),r:m[3].replace(/\s/g,'')}))}
@@ -708,7 +730,8 @@ const dTgt=(src,def)=>{const r=dayRows().find(x=>x.src===src);return r&&r.f||def
 const kfmt=l=>l>=1000?(l/1000).toFixed(1).replace(/\.0$/,'')+'k':String(r0(l));
 const _HD=new Map();let _HDt=0;
 function hDay(h,d){if(Date.now()-_HDt>1500){_HD.clear();_HDt=Date.now()}const k=h.id+d;if(!_HD.has(k))_HD.set(k,hDay0(h,d));return _HD.get(k)}
-const gymDone=d=>S.log.some(l=>l.date===d)||(S.fl||[]).some(x=>x.d===d);
+const isFoot=n=>/^(soccer|football) match$/i.test(n||'');
+const gymDone=d=>S.log.some(l=>l.date===d)||(S.fl||[]).some(x=>x.d===d)||(isFoot(themeOf(d).train)&&(S.soc||{})[weekStart(d)]===2);
 function hDay0(h,d){const t=D();if(d>t||d<S.start)return{p:0,out:1};
  if(h.r){const r=h.r;if(!r.days.includes(dow(d)))return{p:0};const st=stepsOf(r,d),n=st.filter(s=>isDone(d,r,s)).length;return{p:1,v:st.length&&n===st.length?'f':n?'p':'',det:n+'/'+st.length,hr:'#/r/'+r.id+'/'+d}}
  if(h.id==='gym'){const tn=themeOf(d).train,pl=!!tn&&tn!=='Rest',ok=gymDone(d);let np=0;
@@ -801,7 +824,7 @@ function vTrain(){if(S.active)return vActive();const th=themeOf(D()),tp=tpls(),t
  const music=tp[tn]?`<div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--hl)"><span style="display:flex;color:var(--g)">${ic('play',18)}</span><span style="flex:1;min-width:0"><small style="margin:0">During your sets</small><b style="font-weight:500;display:block">Music you like</b></span><a class=btn href="https://open.spotify.com" target=_blank style="margin:0;min-height:36px">Spotify</a></div>`:'';
  const today=tp[tn]?`<b style="font-size:22px;display:block;margin:2px 0">${esc(tn)}</b><small>${tp[tn].length} exercises${last?' · last time '+last.date:''}${mf?' · then '+fm('Mobility: '+tn)+' min mobility':''}</small><div style="display:flex;gap:6px;margin-top:10px"><button class="btn pri" data-a=start data-n="${esc(tn)}" style="margin:0;flex:1;justify-content:center">${ic('play')} Start ${esc(tn)}</button>${mf?`<button class=btn data-a=flowgo data-n="Mobility: ${esc(tn)}" style="margin:0">${ic('timer',16)} Mobility</button>`:''}</div>`
   :fl[tn]?`<b style="font-size:20px;display:block;margin:2px 0">${esc(tn)}</b><small>Timed workout · ${fm(tn)} min</small><button class="btn pri" data-a=flowgo data-n="${esc(tn)}" style="width:100%;justify-content:center;margin-top:10px">${ic('play')} Start ${esc(tn)}</button>`
-  :tn==='Soccer match'?`<b style="font-size:22px;display:block;margin:2px 0">Soccer match</b>${so===2?`<small>${ic('check')} Played. Counts as this week's cardio.</small>`:`<button class="btn pri" data-a=socdone style="margin-top:10px">${ic('check')} Mark soccer played</button>`}`
+  :isFoot(tn)?`<b style="font-size:22px;display:block;margin:2px 0">${esc(tn)}</b>${so===2?`<small>${ic('check')} Played. Counts as today's workout.</small>`:`<button class="btn pri" data-a=socdone style="margin-top:10px">${ic('check')} Mark football played</button>`}`
   :`<b style="font-size:20px;display:block;margin:2px 0">${esc(tn||'Rest day')}</b><small>No workout planned. Pick one below if you want to train anyway.</small>`;
  let h=`<h1>Train</h1><div class=card style="border-left:4px solid var(--g)"><div style="display:flex;align-items:center;gap:10px">${box(tp[tn]?wIcon(tn):fl[tn]?'timer':'sun',tp[tn]?215:130)}<small style="margin:0">Today's session</small></div>${today}${music}</div>`
  +secH('dumbbell','Strength workouts',`<small style="margin:0">sets, reps and weights</small>`)+`<div class=card style="padding:4px 12px">`+Object.keys(tp).map(n=>{const lg=S.log.filter(l=>l.tpl===n).pop();return row('start',n,wIcon(n),215,pill('list',tp[n].length+' exercises')+pill('calendar',lg?'last '+new Date(lg.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'not done yet'),n===tn)}).join('')+row('start','','plus',215,pill('list','add exercises as you go'),false).replace('border-bottom:1px solid var(--hl)','border-bottom:0')+`</div><small>Mobility for each workout is the last row inside it.</small>`
@@ -951,7 +974,7 @@ const srcLabel=x=>x.startsWith('gym:')?'Counts that gym workout when you finish 
 const wkStrip=(ws,fn,mk)=>`<div style="display:flex;gap:4px;margin:6px 0 10px">`+wdays(ws).map(d=>{const f=d>=S.start&&d<=D(),ok=f&&fn(d);return`<span style="flex:1;text-align:center;border-radius:8px;padding:6px 0;font-size:12px;background:${ok?'var(--ok)':f&&d<D()?'#fde8e8':'var(--c2)'};color:${ok?'#fff':'var(--t)'}">${DN[dow(d)]}<br>${ok?mk:f&&d<D()?'✗':'·'}</span>`}).join('')+`</div>`;
 function todayItems(d){const it=[],tp=tpls(),tn=themeOf(d).train,P=(n,st,v,h,k)=>it.push({n,st,v,h,k,d}),evs=extOn(d),bs=evs.map(bndE).filter(Boolean),hasEv=evs.length>0,rd={};occ(d).forEach(r=>stepsOf(r,d).forEach(x=>{if(x.link&&isDone(d,r,x))rd[x.link]=1}));
  dayRows(d).forEach(x=>{const v=dv(x.src,d),f=x.f||x.m,st=v>=f?'f':x.m&&v>=x.m?'m':'',h=x.src==='azm'||x.src==='steps'||x.src==='water'||x.src==='diet'?'#/fuel':x.src==='jr'?'#/meaning':'#/plan',vs=x.src==='diet'?r0(dk(d).k)+' / '+r0(+S.cfg.kcalT||0)+' kcal':x.src==='azm'?r0(v)+' / '+r0(f)+' on pace':r0(v)+' / '+r0(f);P(x.src==='diet'?'Calories':x.n,st,vs+(x.m&&x.m<f&&x.src!=='diet'?' · min '+r0(x.m):''),h,x.src==='azm'||x.src==='steps'||x.src==='water'||x.src==='diet'?'fuel':x.src==='jr'?'refl':'')});
- if(tn&&tn!=='Rest'){const ok=S.log.some(l=>l.date===d)||(S.fl||[]).some(x=>x.d===d)||(tn==='Soccer match'&&(S.soc||{})[weekStart(d)]===2);P(tn,ok?'f':'',ok?'done':'planned','#/train','train');if(hasEv&&!bs.some(b=>/^(tr\/|f\/|gym:|flow:)/.test(b)||b==='train'||b==='flow'))it[it.length-1].np=1}
+ if(tn&&tn!=='Rest'){const ok=S.log.some(l=>l.date===d)||(S.fl||[]).some(x=>x.d===d)||(isFoot(tn)&&(S.soc||{})[weekStart(d)]===2);P(tn,ok?'f':'',ok?'done':'planned','#/train','train');if(hasEv&&!bs.some(b=>/^(tr\/|f\/|gym:|flow:)/.test(b)||b==='train'||b==='flow'))it[it.length-1].np=1}
  const sn={};occ(d).forEach(r=>{if(sn[r.id])return;sn[r.id]=1;const st=stepsOf(r,d),n=st.filter(x=>isDone(d,r,x)).length;P(r.name,st.length>0&&n===st.length?'f':'',n+' / '+st.length+' steps','#/r/'+r.id+'/'+d)});
  P('Weigh in',(S.bw||{})[d]!=null||rd.body?'f':'',(S.bw||{})[d]!=null?S.bw[d]+' kg':'','#/body');
  if(dow(d)<6||fmin(d)){P('Work focus',fmin(d)>=180?'f':'',(fmin(d)/60).toFixed(1)+' / 3 h','#/focus','focus');if(hasEv&&!bs.includes('focus'))it[it.length-1].np=1}
